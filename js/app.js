@@ -203,6 +203,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const scanningOverlay = document.getElementById("scanning-overlay");
   const trackingDot = document.getElementById("tracking-dot");
   const trackingLabel = document.getElementById("tracking-label");
+  const visitPill = document.getElementById("visit-pill");
+  const accessCountEl = document.getElementById("access-count");
 
   const playPauseBtn = document.getElementById("play-pause-btn");
   const iconPause = document.getElementById("icon-pause");
@@ -220,7 +222,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const liveCardTitle = document.getElementById("live-card-title");
   const liveCardMeaning = document.getElementById("live-card-meaning");
   const liveReadMoreBtn = document.getElementById("live-read-more-btn");
-  const liveListenBtn = document.getElementById("live-listen-btn");
   const minimizeLiveCard = document.getElementById("minimize-live-card");
 
   const activeLegendPill = document.getElementById("active-legend-pill");
@@ -245,7 +246,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const drawerSummary = document.getElementById("drawer-summary");
   const drawerAuthors = document.getElementById("drawer-authors");
   const drawerCharacters = document.getElementById("drawer-characters");
-  const narrateBtn = document.getElementById("narrate-btn");
 
   // Modal Previsualización
   const previewModal = document.getElementById("preview-modal");
@@ -269,8 +269,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastCapturedBlob = null;
   let lastCapturedUrl = null;
   let toastTimer = null;
-  let isNarrating = false;
   let liveCardMinimized = false;
+  let currentAccessCount = null;
 
   function showToast(msg, duration = 2600) {
     toastEl.textContent = msg;
@@ -360,7 +360,85 @@ document.addEventListener("DOMContentLoaded", () => {
     openCatalogFallback.classList.remove("hidden");
   });
 
-  retryBtn.addEventListener("click", () => window.location.reload());
+  retryBtn.addEventListener("click", () => {
+    try {
+      sessionStorage.setItem("mural_ar_skip_hit", "1");
+    } catch (_) {}
+    window.location.reload();
+  });
+
+  // =========================================================================
+  // Contador Global de Accesos (100% Gratuito, CORS + Respaldo Local)
+  // =========================================================================
+  async function fetchJsonWithTimeout(url, timeoutMs = 4000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function initAccessCounter() {
+    if (!accessCountEl) return;
+    let skipHit = false;
+    try {
+      skipHit = sessionStorage.getItem("mural_ar_skip_hit") === "1";
+      sessionStorage.removeItem("mural_ar_skip_hit");
+    } catch (_) {}
+
+    const action = skipHit ? "get" : "hit";
+    const endpoints = [
+      `https://abacus.jasoncameron.dev/${action}/colegio-britanico-scz/mural-leyendas-ar`,
+      `https://countapi.mileshilliard.com/api/v1/${action}/colegio_britanico_scz_mural_leyendas_ar`,
+    ];
+
+    let count = null;
+    for (const url of endpoints) {
+      try {
+        const data = await fetchJsonWithTimeout(url, 4000);
+        if (data && typeof data.value === "number" && Number.isFinite(data.value)) {
+          count = data.value;
+          break;
+        }
+      } catch (_) {
+        // Intentar siguiente respaldo
+      }
+    }
+
+    if (count === null) {
+      try {
+        const cached = parseInt(localStorage.getItem("mural_ar_local_visits") || "0", 10);
+        const safeCached = Number.isFinite(cached) ? cached : 0;
+        count = skipHit ? Math.max(1, safeCached) : safeCached + 1;
+        localStorage.setItem("mural_ar_local_visits", String(count));
+      } catch (_) {
+        count = 1;
+      }
+    } else {
+      try {
+        localStorage.setItem("mural_ar_local_visits", String(count));
+      } catch (_) {}
+    }
+
+    currentAccessCount = count;
+    accessCountEl.textContent = count.toLocaleString("es-BO");
+  }
+
+  if (visitPill) {
+    visitPill.addEventListener("click", () => {
+      const label =
+        currentAccessCount !== null
+          ? `Accesos registrados al Mural AR: ${currentAccessCount.toLocaleString("es-BO")}`
+          : "Cargando contador de accesos...";
+      showToast(label);
+    });
+  }
+
+  initAccessCounter();
 
   // =========================================================================
   // Animaciones 3D y Tarjeta Contextual en targetFound / targetLost
@@ -470,7 +548,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   liveReadMoreBtn.addEventListener("click", () => openStoryDrawer(getLegendByTarget(activeTargetIndex)));
-  liveListenBtn.addEventListener("click", () => speakLegend(getLegendByTarget(activeTargetIndex)));
 
   playPauseBtn.addEventListener("click", async () => {
     if (muralVideo.paused) {
@@ -627,38 +704,8 @@ document.addEventListener("DOMContentLoaded", () => {
   switchCamBtn.addEventListener("click", switchCameraFacing);
 
   // =========================================================================
-  // Museo Interactivo de las 21 Obras + Narración por Voz
+  // Museo Interactivo de las 21 Obras
   // =========================================================================
-  function stopNarration() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    isNarrating = false;
-    narrateBtn.textContent = "Escuchar Narración";
-    liveListenBtn.textContent = "Escuchar";
-  }
-
-  function speakLegend(item) {
-    if (!("speechSynthesis" in window)) {
-      showToast("Tu navegador no soporta narración por voz");
-      return;
-    }
-    if (isNarrating) {
-      stopNarration();
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(item.narracion);
-    utterance.lang = "es-BO";
-    utterance.rate = 0.96;
-    utterance.onend = () => stopNarration();
-    utterance.onerror = () => stopNarration();
-
-    isNarrating = true;
-    narrateBtn.textContent = "Detener Narración";
-    liveListenBtn.textContent = "Detener";
-    window.speechSynthesis.speak(utterance);
-  }
-
   function renderDrawerItem(item) {
     selectedCatalogItem = item;
     drawerCategory.textContent = item.categoria;
@@ -673,7 +720,6 @@ document.addEventListener("DOMContentLoaded", () => {
     Array.from(legendTabs.children).forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.id === item.id);
     });
-    stopNarration();
   }
 
   function buildFilteredTabs(groupName) {
@@ -721,7 +767,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function closeStoryDrawer() {
-    stopNarration();
     storyDrawer.classList.add("hidden");
   }
 
@@ -729,7 +774,6 @@ document.addEventListener("DOMContentLoaded", () => {
   openCatalogFallback.addEventListener("click", () => openStoryDrawer(catalog[0]));
   drawerBackdrop.addEventListener("click", closeStoryDrawer);
   closeDrawerBtn.addEventListener("click", closeStoryDrawer);
-  narrateBtn.addEventListener("click", () => speakLegend(selectedCatalogItem || catalog[0]));
 
   // =========================================================================
   // Captura Fotográfica Combinada + Marco Institucional

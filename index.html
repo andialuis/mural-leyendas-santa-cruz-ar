@@ -41,9 +41,18 @@
   <div id="hud" class="hud">
     <!-- Barra Superior -->
     <header class="top-bar">
-      <div class="brand-pill" id="brand-pill">
-        <span class="brand-dot" id="tracking-dot"></span>
-        <span id="tracking-label">Buscando mural...</span>
+      <div class="brand-column">
+        <div class="brand-pill" id="brand-pill">
+          <span class="brand-dot" id="tracking-dot"></span>
+          <span id="tracking-label">Buscando mural...</span>
+        </div>
+        <button id="visit-pill" class="visit-pill" type="button" aria-label="Contador de accesos al Mural AR" title="Total de accesos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>Accesos: <strong id="access-count">...</strong></span>
+        </button>
       </div>
 
       <div class="top-actions">
@@ -113,7 +122,6 @@
           <p id="live-card-meaning" class="live-card-meaning"></p>
           <div class="live-card-actions">
             <button id="live-read-more-btn" class="chip-action chip-primary" type="button">Historia completa</button>
-            <button id="live-listen-btn" class="chip-action chip-secondary" type="button">Escuchar</button>
           </div>
         </div>
       </div>
@@ -179,10 +187,6 @@
           <div><strong>Autores / Estudiantes:</strong> <span id="drawer-authors"></span></div>
           <div><strong>Personajes / Elementos:</strong> <span id="drawer-characters"></span></div>
         </div>
-      </div>
-
-      <div class="drawer-footer">
-        <button id="narrate-btn" class="btn btn-primary" type="button">Escuchar Narración</button>
       </div>
     </div>
   </aside>

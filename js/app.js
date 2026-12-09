@@ -47,7 +47,7 @@ if (typeof AFRAME !== "undefined") {
     });
   }
 
-  // 1b. Shader Stacked-Alpha para videos estudiantiles sin fondo (compatible iOS Safari + Android Chrome)
+  // 1b. Shader Stacked-Alpha con halo de luz sutil para videos estudiantiles sin fondo (iOS Safari + Android Chrome)
   // Top half (v: 0.502..0.998) = RGB estudiantes | Bottom half (v: 0.002..0.498) = Mascara Alpha
   if (!AFRAME.shaders["stacked-alpha"]) {
     AFRAME.registerShader("stacked-alpha", {
@@ -72,6 +72,7 @@ if (typeof AFRAME !== "undefined") {
           side: THREE.DoubleSide,
           uniforms: {
             tex: { value: texture },
+            uTime: { value: 0 },
           },
           vertexShader: `
             varying vec2 vUv;
@@ -82,18 +83,55 @@ if (typeof AFRAME !== "undefined") {
           `,
           fragmentShader: `
             uniform sampler2D tex;
+            uniform float uTime;
             varying vec2 vUv;
+
+            float sampleAlpha(vec2 uv) {
+              vec2 c = vec2(clamp(uv.x, 0.002, 0.998), clamp(0.002 + uv.y * 0.496, 0.002, 0.496));
+              return texture2D(tex, c).r;
+            }
+
             void main() {
-              vec2 uvRgb = vec2(vUv.x, clamp(0.502 + vUv.y * 0.496, 0.502, 0.998));
-              vec2 uvAlpha = vec2(vUv.x, clamp(0.002 + vUv.y * 0.496, 0.002, 0.498));
+              vec2 uvRgb = vec2(clamp(vUv.x, 0.002, 0.998), clamp(0.502 + vUv.y * 0.496, 0.502, 0.998));
               vec3 rgb = texture2D(tex, uvRgb).rgb;
-              float rawA = texture2D(tex, uvAlpha).r;
-              float alpha = smoothstep(0.16, 0.74, rawA);
-              if (alpha < 0.04) discard;
-              gl_FragColor = vec4(rgb, alpha);
+              float rawA = sampleAlpha(vUv);
+              float alpha = smoothstep(0.18, 0.72, rawA);
+
+              // Halo luminoso sutil alrededor de la silueta del estudiante
+              float d1x = 0.0055;
+              float d1y = 0.0028;
+              float nearA = max(
+                max(sampleAlpha(vUv + vec2(d1x, 0.0)), sampleAlpha(vUv - vec2(d1x, 0.0))),
+                max(sampleAlpha(vUv + vec2(0.0, d1y)), sampleAlpha(vUv - vec2(0.0, d1y)))
+              );
+              float d2x = 0.0110;
+              float d2y = 0.0056;
+              float wideA = max(
+                max(sampleAlpha(vUv + vec2(d2x, d2y)), sampleAlpha(vUv + vec2(-d2x, d2y))),
+                max(sampleAlpha(vUv + vec2(d2x, -d2y)), sampleAlpha(vUv - vec2(d2x, d2y)))
+              );
+
+              float halo = clamp(max(nearA * 0.85, wideA * 0.52) - alpha, 0.0, 1.0);
+              float pulse = 0.5 + 0.5 * sin(uTime * 2.1 + vUv.y * 4.2);
+              vec3 glowCol = mix(vec3(1.0, 0.90, 0.58), vec3(0.38, 0.95, 0.74), pulse * 0.45);
+
+              float innerRim = smoothstep(0.18, 0.52, rawA) * (1.0 - smoothstep(0.55, 0.90, rawA));
+              float topWarm = smoothstep(0.45, 0.95, vUv.y) * 0.06;
+              vec3 litRgb = mix(rgb + glowCol * topWarm, rgb + glowCol * 0.22, innerRim);
+
+              float outAlpha = max(alpha, halo * 0.46);
+              if (outAlpha < 0.03) discard;
+
+              vec3 finalCol = mix(glowCol * 0.95, litRgb, smoothstep(0.05, 0.55, alpha));
+              gl_FragColor = vec4(finalCol, outAlpha);
             }
           `,
         });
+      },
+      tick: function (time) {
+        if (this.material && this.material.uniforms && this.material.uniforms.uTime) {
+          this.material.uniforms.uTime.value = (time || 0) * 0.001;
+        }
       },
     });
   }
@@ -595,6 +633,58 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  let spotlightTex = null;
+  function getSpotlightTexture() {
+    if (spotlightTex) return spotlightTex;
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    const rad = g.createRadialGradient(128, 128, 8, 128, 128, 124);
+    rad.addColorStop(0, "rgba(254, 240, 138, 0.72)");
+    rad.addColorStop(0.45, "rgba(52, 211, 153, 0.30)");
+    rad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    g.fillStyle = rad;
+    g.fillRect(0, 0, 256, 256);
+    spotlightTex = new THREE.CanvasTexture(c);
+    spotlightTex.colorSpace = THREE.SRGBColorSpace;
+    return spotlightTex;
+  }
+
+  function ensureStudentSpotlight(targetEl, show) {
+    const stage = targetEl && targetEl.querySelector(".ar-stage");
+    if (!stage) return;
+    let spot = stage.querySelector(".ar-student-spotlight");
+    if (!spot && show) {
+      spot = document.createElement("a-entity");
+      spot.className = "ar-student-spotlight";
+      spot.setAttribute("position", "0 0.02 0.015");
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.95, 1.35),
+        new THREE.MeshBasicMaterial({
+          map: getSpotlightTexture(),
+          transparent: true,
+          opacity: 0.38,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+        })
+      );
+      spot.setObject3D("mesh", mesh);
+      spot.setAttribute("animation__breathe", {
+        property: "scale",
+        from: "0.94 0.94 1",
+        to: "1.06 1.06 1",
+        dir: "alternate",
+        dur: 2100,
+        loop: true,
+        easing: "easeInOutSine",
+      });
+      stage.appendChild(spot);
+    }
+    if (spot) spot.setAttribute("visible", String(!!show));
+  }
+
   function syncWallTargetMediaMode(targetEl) {
     if (!targetEl) return;
     const charEl = targetEl.querySelector(".ar-wall-character");
@@ -612,6 +702,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
       vidEl.setAttribute("visible", String(wallShowVideo));
     }
+    ensureStudentSpotlight(targetEl, wallShowVideo && isStacked);
     if (toggleWallMediaBtn) {
       toggleWallMediaBtn.textContent = wallShowVideo
         ? "Ver Personaje del Mural"

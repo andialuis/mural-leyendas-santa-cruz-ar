@@ -2,15 +2,15 @@
 
 Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image Tracking)** 100% gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5**.
 
-> **Estado:** **Lista para usar (v2.5).** Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales del mural en relieve 2.5D interactivo** (`assets/personajes_png/*.png` + `js/ar-characters-3d.js`), **6 presentaciones estudiantiles con recorte sin fondo en tiempo real** mediante shader GLSL `stacked-alpha` (`assets/videos/alpha/target_*_alpha.mp4`), Estudio Foto/Selfie con marco artesanal del Oriente boliviano, galería visual de **21 obras** en `assets/galeria/`, museo cultural y contador global de accesos.
+> **Estado:** **Lista para usar (v2.6).** Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales del mural en relieve 2.5D interactivo** (`assets/personajes_png/*.png` + `js/ar-characters-3d.js`), **6 presentaciones estudiantiles con recorte RVM ResNet50 sin fondo, entradas/salidas recortadas, audio vocal mejorado (`-14 LUFS`) y halo luminoso sutil** (`assets/videos/alpha/target_*_alpha.mp4` + shader `stacked-alpha`), Estudio Foto/Selfie con marco artesanal del Oriente boliviano, galería visual de **21 obras** en `assets/galeria/`, museo cultural y contador global de accesos.
 
 ---
 
-## Características Principales (v2.5)
+## Características Principales (v2.6)
 
 - **Personajes Reales del Mural que Cobran Vida (`ar-character-3d`, Relieve 2.5D):**
   - **En el Mural:** Al enfocar cualquiera de las 8 zonas compiladas, el recorte PNG real pintado por los estudiantes (**El Carretón**, **La Viudita**, **El Jichi**, **El Duende**, **El Guajojó**, **Angelito Chiquitano**, **Tajibo Amarillo** o **Patujú y Saó**) emerge frente a la pintura con curvatura escultórica 2.5D, sombra sobre la pared, deformación orgánica, chispas y placa artesanal.
-  - **Estudiantes sin Fondo (Efecto Croma Multi-Navegador `stacked-alpha`):** Pulsa **«Ver Estudiantes (sin fondo)»** para ver a los estudiantes del Colegio Británico exponiendo directamente sobre el mural o la cámara en vivo sin ningún recuadro de fondo (H.264 `yuv420p` con máscara alpha apilada compatible con iOS Safari y Android Chrome).
+  - **Estudiantes sin Fondo (RVM ResNet50 + Audio Limpio + Luz Sutil `stacked-alpha`):** Pulsa **«Ver Estudiantes (sin fondo)»** para ver a los estudiantes del Colegio Británico recortados con **Robust Video Matting (ResNet50 ONNX)** sobre la cámara en vivo, con entradas/salidas vacías y voces ajenas recortadas, audio limpio y normalizado, más un halo luminoso cálido/esmeralda y foco ambiental alrededor de la silueta (H.264 `yuv420p` compatible con iOS Safari y Android Chrome).
   - **En Modo Foto / Selfie (`#companion-btn` / `#companion-dock`):** Invoca cualquiera de los **15 personajes reales del mural** (incluyendo **Abuelo Chiquitano**, **El Bohemio**, **Mojón con Cara**, **El Toborochi**, **El Chiriguano**, **El Cañoto** y **La Madre India**) junto a ti (autoactivado al pasar a cámara selfie), arrástralo con un dedo, ajusta su tamaño o rótalo para tu foto o selfie.
 - **Marco Artesanal del Oriente Boliviano:** Madera tallada de tajibo/urundel, ribete terracota, guarda tejida chiquitana/guaraní, 4 esquineros con **Cruz Potenzada cruceña**, cinta **Verde-Blanco-Verde** y **Flor de Patujú** en la cartela.
 - **Tarjeta Cultural en Vivo (`#live-info-card`) y Museo de las 21 Obras (`#story-drawer`):** Filtros por categorías (**Todas (21)**, **Leyendas (9)**, **Monumentos (3)**, **Símbolos y Tradición (6)** y **Flora y Fauna (3)**) con fotografía HD y significado simbólico (`¿Qué representa esta imagen?`).

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#064e3b" />
+  <title>Mural AR • Leyendas de Santa Cruz | Colegio Británico</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23065f46'/%3E%3Cpath d='M32 12v40M12 32h40' stroke='%23fbbf24' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E"
+  />
+
+  <!-- A-Frame >= 1.4.2 y MindAR >= 1.2.5 (100% Gratuito y Open Source) -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Flash fotográfico al disparar -->
+  <div id="capture-flash" class="capture-flash" aria-hidden="true"></div>
+
+  <!-- Overlay inicial de carga / fallback -->
+  <div id="loading-overlay" class="overlay-screen">
+    <div class="overlay-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <span class="overlay-badge">Colegio Británico • Santa Cruz</span>
+      <h1 id="overlay-title">Iniciando Realidad Aumentada</h1>
+      <p id="overlay-message">Preparando cámara y reconocimiento visual de las obras del mural...</p>
+      <div class="overlay-actions">
+        <button id="retry-btn" class="btn btn-primary hidden" type="button">Reintentar Cámara</button>
+        <button id="open-catalog-fallback" class="btn btn-ghost hidden" type="button">Explorar las 21 Obras sin Cámara</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interfaz Flotante (HUD) -->
+  <div id="hud" class="hud">
+    <!-- Barra Superior -->
+    <header class="top-bar">
+      <div class="brand-pill" id="brand-pill">
+        <span class="brand-dot" id="tracking-dot"></span>
+        <span id="tracking-label">Buscando mural...</span>
+      </div>
+
+      <div class="top-actions">
+        <button id="play-pause-btn" class="icon-btn hidden" type="button" aria-label="Pausar o reanudar animación" title="Pausar/Reanudar">
+          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+          <svg id="icon-play" class="hidden" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+        </button>
+
+        <button id="sound-btn" class="icon-btn" type="button" aria-label="Activar o silenciar sonido" title="Sonido">
+          <svg id="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <div id="icon-unmuted" class="eq-bars hidden" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+        </button>
+
+        <button id="switch-cam-btn" class="icon-btn" type="button" aria-label="Cambiar cámara frontal o trasera" title="Cambiar cámara">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <path d="M9 13a3 3 0 0 0 5.5 1.7"></path>
+            <path d="M15 13a3 3 0 0 0-5.5-1.7"></path>
+            <polyline points="15 10 15 13 12 13"></polyline>
+          </svg>
+        </button>
+
+        <button id="catalog-btn" class="icon-btn icon-btn-highlight" type="button" aria-label="Museo interactivo de las 21 obras" title="Explorar 21 Obras">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span class="btn-badge">21</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Retícula Animada de Escaneo (desaparece suavemente en targetFound) -->
+    <div id="scanning-overlay" class="scanning-overlay" aria-live="polite">
+      <div class="reticle">
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+        <div class="scan-line"></div>
+      </div>
+      <p class="scan-hint">Enfoca una obra del mural para activar la magia AR</p>
+    </div>
+
+    <!-- Barra Inferior: Tarjeta Viva de Significado + Botón Disparador -->
+    <footer class="bottom-bar">
+      <!-- Tarjeta viva contextual al detectar una obra (targetFound) -->
+      <div id="live-info-card" class="live-info-card hidden">
+        <img id="live-card-thumb" class="live-card-thumb" alt="Vista previa de obra detectada" />
+        <div class="live-card-content">
+          <div class="live-card-top">
+            <span class="legend-pill-tag" id="legend-pill-tag">Leyenda</span>
+            <button id="minimize-live-card" class="mini-close-btn" type="button" aria-label="Ocultar tarjeta">&times;</button>
+          </div>
+          <h3 id="live-card-title" class="live-card-title">El Carretón de la Otra Vida</h3>
+          <p id="live-card-meaning" class="live-card-meaning"></p>
+          <div class="live-card-actions">
+            <button id="live-read-more-btn" class="chip-action chip-primary" type="button">Historia completa</button>
+            <button id="live-listen-btn" class="chip-action chip-secondary" type="button">Escuchar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pill compacta si el usuario minimizó la tarjeta viva -->
+      <button id="active-legend-pill" class="legend-pill hidden" type="button">
+        <span class="legend-pill-tag" id="pill-tag-mini">Leyenda</span>
+        <span class="legend-pill-title" id="legend-pill-title">El Carretón de la Otra Vida</span>
+        <span class="legend-pill-cta">Ver ficha &rsaquo;</span>
+      </button>
+
+      <div class="capture-wrapper">
+        <button id="capture-btn" class="shutter-btn" type="button" aria-label="Tomar fotografía con Realidad Aumentada">
+          <span class="shutter-inner"></span>
+        </button>
+        <span class="capture-caption">Capturar Foto / Selfie</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Drawer Museo Interactivo: 21 Obras, Significado, Historia, Galería y Narración -->
+  <aside id="story-drawer" class="story-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-backdrop" id="drawer-backdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-handle"></div>
+      <div class="drawer-header">
+        <div>
+          <span class="drawer-category" id="drawer-category">Leyenda Tradicional</span>
+          <h2 id="drawer-title">El Carretón de la Otra Vida</h2>
+        </div>
+        <button id="close-drawer-btn" class="close-btn" type="button" aria-label="Cerrar panel">&times;</button>
+      </div>
+
+      <!-- Filtros por Categoría -->
+      <div id="category-filters" class="category-filters" aria-label="Filtrar obras por categoría">
+        <button class="filter-chip active" data-group="Todas" type="button">Todas (21)</button>
+        <button class="filter-chip" data-group="Leyendas" type="button">Leyendas (9)</button>
+        <button class="filter-chip" data-group="Monumentos" type="button">Monumentos (3)</button>
+        <button class="filter-chip" data-group="Símbolos y Tradición" type="button">Símbolos (6)</button>
+        <button class="filter-chip" data-group="Flora y Fauna" type="button">Flora y Fauna (3)</button>
+      </div>
+
+      <!-- Selector horizontal de obras filtradas -->
+      <div id="legend-tabs" class="legend-tabs" aria-label="Obras del mural"></div>
+
+      <div class="drawer-body">
+        <div class="drawer-hero">
+          <img id="drawer-image" alt="Fotografía de la obra del mural" />
+          <span id="drawer-ar-badge" class="ar-ready-badge hidden">RA Activa en Muro</span>
+        </div>
+
+        <section class="info-block info-meaning">
+          <h4>¿Qué representa esta imagen?</h4>
+          <p id="drawer-meaning"></p>
+        </section>
+
+        <section class="info-block">
+          <h4>Historia y Leyenda</h4>
+          <p id="drawer-summary"></p>
+        </section>
+
+        <div class="drawer-meta">
+          <div><strong>Autores / Estudiantes:</strong> <span id="drawer-authors"></span></div>
+          <div><strong>Personajes / Elementos:</strong> <span id="drawer-characters"></span></div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button id="narrate-btn" class="btn btn-primary" type="button">Escuchar Narración</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast de notificaciones -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- Modal de Previsualización de Fotografía -->
+  <div id="preview-modal" class="preview-modal hidden" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <div class="preview-card">
+      <div class="preview-header">
+        <h2 id="preview-title">Tu Recuerdo del Mural AR</h2>
+        <button id="close-preview-btn" class="close-btn" type="button" aria-label="Cerrar previsualización">&times;</button>
+      </div>
+
+      <div class="preview-image-wrap">
+        <img id="captured-preview" alt="Fotografía combinada de cámara real y capa de Realidad Aumentada" />
+      </div>
+
+      <label class="frame-toggle">
+        <input type="checkbox" id="frame-toggle-checkbox" checked />
+        <span>Incluir marco conmemorativo del Colegio Británico</span>
+      </label>
+
+      <div class="preview-actions">
+        <button id="download-btn" class="btn btn-primary" type="button">Descargar Foto</button>
+        <button id="share-btn" class="btn btn-secondary hidden" type="button">Compartir</button>
+        <button id="retake-btn" class="btn btn-ghost" type="button">Tomar Otra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escena A-Frame + MindAR con preserveDrawingBuffer: true obligatorio -->
+  <a-scene
+    id="ar-scene"
+    mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true, preserveDrawingBuffer: true, antialias: true, alpha: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-assets>
+      <!-- Atributos obligatorios para iOS Safari y Android Chrome -->
+      <video
+        id="mural-video"
+        src="./assets/animacion.mp4"
+        preload="auto"
+        loop
+        muted
+        playsinline
+        webkit-playsinline
+        crossorigin="anonymous"
+      ></video>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- Entidades multi-target (0..7) con efectos 3D: pop-in, aura luminosa, partículas y placa flotante -->
+    <a-entity id="mural-target-0" class="mural-target" data-target-index="0" mindar-image-target="targetIndex: 0">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.96" height="1.0" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Carretón de la Otra Vida; tag: LEYENDA TRADICIONAL" position="0 0.66 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.66 0.08; to: 0 0.71 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-1" class="mural-target" data-target-index="1" mindar-image-target="targetIndex: 1">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.24; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: La Viudita; tag: LEYENDA URBANA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-2" class="mural-target" data-target-index="2" mindar-image-target="targetIndex: 2">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.26; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Jichi; tag: MITO ECOLÓGICO" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-3" class="mural-target" data-target-index="3" mindar-image-target="targetIndex: 3">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Duende; tag: LEYENDA FOLCLÓRICA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-4" class="mural-target" data-target-index="4" mindar-image-target="targetIndex: 4">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Guajojó; tag: LEYENDA CHIQUITANA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-5" class="mural-target" data-target-index="5" mindar-image-target="targetIndex: 5">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Angelito Chiquitano; tag: ARTE MISIONAL" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-6" class="mural-target" data-target-index="6" mindar-image-target="targetIndex: 6">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Tajibo Amarillo; tag: FLORA EMBLEMÁTICA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-7" class="mural-target" data-target-index="7" mindar-image-target="targetIndex: 7">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
+        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: Ley del Cruceño: Hospitalidad; tag: IDENTIDAD CULTURAL" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 65"></a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script src="./js/leyendas-data.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

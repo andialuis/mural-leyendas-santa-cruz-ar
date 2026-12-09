@@ -121,7 +121,7 @@ if (typeof AFRAME !== "undefined") {
     });
   }
 
-  // 3. Componente 3D 'ar-plaque': genera placa 3D en Canvas HD con tildes y eñes nítidas
+  // 3. Componente 3D 'ar-plaque': placa artesanal en Canvas HD con Cruz Potenzada y tildes nítidas
   if (!AFRAME.components["ar-plaque"]) {
     AFRAME.registerComponent("ar-plaque", {
       schema: {
@@ -131,37 +131,57 @@ if (typeof AFRAME !== "undefined") {
       init: function () {
         const canvas = document.createElement("canvas");
         canvas.width = 1024;
-        canvas.height = 240;
+        canvas.height = 248;
         const ctx = canvas.getContext("2d");
 
-        // Fondo glass oscuro redondeado
-        ctx.fillStyle = "rgba(7, 17, 26, 0.88)";
+        // Fondo madera tallada y verde selva
+        const bgGrad = ctx.createLinearGradient(0, 0, 1024, 248);
+        bgGrad.addColorStop(0, "rgba(18, 42, 34, 0.94)");
+        bgGrad.addColorStop(1, "rgba(42, 22, 12, 0.94)");
+        ctx.fillStyle = bgGrad;
         ctx.beginPath();
-        ctx.roundRect(12, 12, 1000, 216, 42);
+        ctx.roundRect(10, 10, 1004, 228, 40);
         ctx.fill();
 
-        ctx.strokeStyle = "#34d399";
-        ctx.lineWidth = 6;
+        // Doble ribete artesanal (terracota + dorado)
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 10;
         ctx.stroke();
 
-        // Insignia superior dorada
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(22, 22, 980, 204, 30);
+        ctx.stroke();
+
+        // Detalle lateral bandera cruceña (verde - blanco - verde)
+        const stripeX = 42;
+        const stripeW = 14;
+        ctx.fillStyle = "#059669";
+        ctx.fillRect(stripeX, 42, stripeW, 54);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(stripeX, 96, stripeW, 54);
+        ctx.fillStyle = "#059669";
+        ctx.fillRect(stripeX, 150, stripeW, 54);
+
+        // Insignia superior dorada con textura cálida
         ctx.fillStyle = "#fbbf24";
         ctx.beginPath();
-        ctx.roundRect(52, 36, 360, 48, 24);
+        ctx.roundRect(76, 38, 370, 46, 23);
         ctx.fill();
 
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "800 26px system-ui, -apple-system, sans-serif";
+        ctx.fillStyle = "#451a03";
+        ctx.font = "800 25px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(this.data.tag.toUpperCase(), 232, 60);
+        ctx.fillText(this.data.tag.toUpperCase(), 261, 61);
 
-        // Título principal con tildes nativas perfectas
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "800 50px system-ui, -apple-system, sans-serif";
+        // Título principal con tipografía serif elegante y tildes nítidas
+        ctx.fillStyle = "#fffbeb";
+        ctx.font = '700 48px Georgia, "Times New Roman", serif';
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(this.data.title, 54, 150, 920);
+        ctx.fillText(this.data.title, 78, 152, 870);
 
         const tex = new THREE.CanvasTexture(canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
@@ -812,6 +832,286 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.restore();
   }
 
+  function drawCruzPotenzada(ctx, cx, cy, r) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    const arm = r * 0.34;
+    const tip = r * 0.62;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.moveTo(-arm * 0.48, -arm * 0.48);
+      ctx.lineTo(-arm * 0.48, -r * 0.72);
+      ctx.lineTo(-tip, -r * 0.72);
+      ctx.lineTo(-tip, -r);
+      ctx.lineTo(tip, -r);
+      ctx.lineTo(tip, -r * 0.72);
+      ctx.lineTo(arm * 0.48, -r * 0.72);
+      ctx.lineTo(arm * 0.48, -arm * 0.48);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#fbbf24";
+    ctx.fill();
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = Math.max(1.2, r * 0.08);
+    ctx.stroke();
+
+    // Centro esmeralda
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = "#10b981";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPatujuMotif(ctx, cx, cy, size) {
+    // Tres brácteas ascendentes en abanico con el tricolor del Patujú (rojo, amarillo, verde)
+    const petals = [
+      { angle: -0.42, color: "#059669", len: size * 0.92 },
+      { angle: -0.14, color: "#fbbf24", len: size * 1.04 },
+      { angle: 0.14, color: "#dc2626", len: size * 1.08 },
+      { angle: 0.4, color: "#fbbf24", len: size * 0.86 },
+    ];
+    ctx.save();
+    ctx.translate(cx, cy);
+    petals.forEach((p) => {
+      ctx.save();
+      ctx.rotate(p.angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-size * 0.2, -p.len * 0.55, 0, -p.len);
+      ctx.quadraticCurveTo(size * 0.2, -p.len * 0.55, 0, 0);
+      ctx.closePath();
+      ctx.fillStyle = p.color;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(69, 26, 3, 0.55)";
+      ctx.lineWidth = Math.max(1, size * 0.04);
+      ctx.stroke();
+      ctx.restore();
+    });
+    // Base verde de tallo y cáliz botánico
+    ctx.beginPath();
+    ctx.ellipse(0, size * 0.04, size * 0.18, size * 0.12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#10b981";
+    ctx.fill();
+    ctx.strokeStyle = "#064e3b";
+    ctx.lineWidth = Math.max(1, size * 0.04);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWovenDiamond(ctx, cx, cy, halfW, halfH, paletteIdx) {
+    const fills = ["#059669", "#fbbf24", "#c2410c", "#fef3c7"];
+    const fill = fills[paletteIdx % fills.length];
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - halfH);
+    ctx.lineTo(cx + halfW, cy);
+    ctx.lineTo(cx, cy + halfH);
+    ctx.lineTo(cx - halfW, cy);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = Math.max(1, halfW * 0.12);
+    ctx.stroke();
+
+    // Punto central tejido en contraste
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1.5, Math.min(halfW, halfH) * 0.24), 0, Math.PI * 2);
+    ctx.fillStyle = paletteIdx % 2 === 0 ? "#fef3c7" : "#064e3b";
+    ctx.fill();
+  }
+
+  function drawArtisanalOrienteFrame(ctx, outW, outH) {
+    const minDim = Math.min(outW, outH);
+    const frameW = Math.max(28, Math.round(minDim * 0.056));
+    const innerPad = frameW;
+    const medCenter = frameW * 0.65;
+    const medRadius = frameW * 0.56;
+
+    // 1. Sombra interior suave proyectada sobre la fotografía para efecto marco tallado en relieve
+    ctx.save();
+    const shadowSize = Math.max(10, Math.round(frameW * 0.35));
+    const topSh = ctx.createLinearGradient(0, innerPad, 0, innerPad + shadowSize);
+    topSh.addColorStop(0, "rgba(20, 10, 4, 0.45)");
+    topSh.addColorStop(1, "rgba(20, 10, 4, 0)");
+    ctx.fillStyle = topSh;
+    ctx.fillRect(innerPad, innerPad, outW - innerPad * 2, shadowSize);
+
+    const botSh = ctx.createLinearGradient(0, outH - innerPad, 0, outH - innerPad - shadowSize);
+    botSh.addColorStop(0, "rgba(20, 10, 4, 0.48)");
+    botSh.addColorStop(1, "rgba(20, 10, 4, 0)");
+    ctx.fillStyle = botSh;
+    ctx.fillRect(innerPad, outH - innerPad - shadowSize, outW - innerPad * 2, shadowSize);
+    ctx.restore();
+
+    // 2. Cuatro listones de madera tallada de tajibo/urundel (sin tapar el centro)
+    const woodGrad = ctx.createLinearGradient(0, 0, outW, outH);
+    woodGrad.addColorStop(0, "#4a220b");
+    woodGrad.addColorStop(0.5, "#6b3312");
+    woodGrad.addColorStop(1, "#3d1b08");
+    ctx.fillStyle = woodGrad;
+    ctx.fillRect(0, 0, outW, frameW);
+    ctx.fillRect(0, outH - frameW, outW, frameW);
+    ctx.fillRect(0, frameW, frameW, outH - frameW * 2);
+    ctx.fillRect(outW - frameW, frameW, frameW, outH - frameW * 2);
+
+    // Franja interior tejida oscura para resaltar la guarda geométrica
+    const bandInset = Math.round(frameW * 0.22);
+    const bandThick = frameW - bandInset * 2;
+    ctx.fillStyle = "#261105";
+    ctx.fillRect(frameW, bandInset, outW - frameW * 2, bandThick);
+    ctx.fillRect(frameW, outH - frameW + bandInset, outW - frameW * 2, bandThick);
+    ctx.fillRect(bandInset, frameW, bandThick, outH - frameW * 2);
+    ctx.fillRect(outW - frameW + bandInset, frameW, bandThick, outH - frameW * 2);
+
+    // Ribetes exteriores e interiores de barro cocido (terracota) e hilo de palma dorado
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = Math.max(2.5, frameW * 0.08);
+    ctx.strokeRect(frameW * 0.08, frameW * 0.08, outW - frameW * 0.16, outH - frameW * 0.16);
+    ctx.strokeRect(frameW - 1.5, frameW - 1.5, outW - (frameW - 1.5) * 2, outH - (frameW - 1.5) * 2);
+
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = Math.max(1.5, frameW * 0.045);
+    ctx.strokeRect(bandInset, bandInset, outW - bandInset * 2, outH - bandInset * 2);
+    ctx.strokeRect(frameW - bandInset, frameW - bandInset, outW - (frameW - bandInset) * 2, outH - (frameW - bandInset) * 2);
+
+    // 3. Guarda geométrica tejida chiquitana/guaraní con separación limpia de los esquineros
+    const step = Math.max(18, Math.round(bandThick * 1.15));
+    const diamondR = bandThick * 0.38;
+    const cornerClearance = medCenter + medRadius + diamondR * 1.4;
+
+    const hSpan = Math.max(0, outW - cornerClearance * 2);
+    const hCount = Math.max(2, Math.floor(hSpan / step) + 1);
+    const hStartX = (outW - (hCount - 1) * step) / 2;
+    for (let i = 0; i < hCount; i++) {
+      const x = hStartX + i * step;
+      drawWovenDiamond(ctx, x, frameW * 0.5, diamondR * 1.05, diamondR * 0.85, i);
+      drawWovenDiamond(ctx, x, outH - frameW * 0.5, diamondR * 1.05, diamondR * 0.85, i + 1);
+    }
+
+    const vSpan = Math.max(0, outH - cornerClearance * 2);
+    const vCount = Math.max(2, Math.floor(vSpan / step) + 1);
+    const vStartY = (outH - (vCount - 1) * step) / 2;
+    for (let j = 0; j < vCount; j++) {
+      const y = vStartY + j * step;
+      drawWovenDiamond(ctx, frameW * 0.5, y, diamondR * 0.85, diamondR * 1.05, j + 2);
+      drawWovenDiamond(ctx, outW - frameW * 0.5, y, diamondR * 0.85, diamondR * 1.05, j + 3);
+    }
+
+    // 4. Medallones esquineros tallados con Cruz Potenzada cruceña
+    const corners = [
+      [medCenter, medCenter],
+      [outW - medCenter, medCenter],
+      [medCenter, outH - medCenter],
+      [outW - medCenter, outH - medCenter],
+    ];
+    corners.forEach(([cx, cy]) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, medRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#3f1c08";
+      ctx.fill();
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = Math.max(2, frameW * 0.062);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, medRadius * 0.82, 0, Math.PI * 2);
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = Math.max(1.4, frameW * 0.036);
+      ctx.stroke();
+
+      drawCruzPotenzada(ctx, cx, cy, medRadius * 0.64);
+      ctx.restore();
+    });
+
+    // 5. Cartela artesanal inferior (pergamino oscuro verde selva + cinta cruceña + flor de Patujú)
+    const sideMargin = Math.round(frameW * 1.3);
+    const cardW = outW - sideMargin * 2;
+    const cardH = Math.max(82, Math.round(outH * 0.09));
+    const cardX = sideMargin;
+    const cardY = outH - frameW - cardH - Math.round(frameW * 0.34);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = Math.round(frameW * 0.35);
+    ctx.shadowOffsetY = 4;
+
+    const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+    cardGrad.addColorStop(0, "rgba(4, 47, 36, 0.94)");
+    cardGrad.addColorStop(0.65, "rgba(6, 78, 59, 0.93)");
+    cardGrad.addColorStop(1, "rgba(66, 32, 12, 0.94)");
+    ctx.fillStyle = cardGrad;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, Math.round(cardH * 0.22));
+    ctx.fill();
+    ctx.restore();
+
+    // Doble borde tallado y costura punteada dorada en la cartela
+    ctx.save();
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = Math.max(2, outW * 0.003);
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, Math.round(cardH * 0.22));
+    ctx.stroke();
+
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cardX + 5, cardY + 5, cardW - 10, cardH - 10, Math.round(cardH * 0.18));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Cinta tricolor de la bandera de Santa Cruz (Verde - Blanco - Verde) al costado izquierdo
+    const ribbonW = Math.max(10, Math.round(cardW * 0.018));
+    const ribbonX = cardX + Math.round(cardH * 0.18);
+    const ribbonY = cardY + Math.round(cardH * 0.16);
+    const ribbonH = cardH - Math.round(cardH * 0.32);
+    const segH = ribbonH / 3;
+    ctx.fillStyle = "#059669";
+    ctx.fillRect(ribbonX, ribbonY, ribbonW, segH);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(ribbonX, ribbonY + segH, ribbonW, segH);
+    ctx.fillStyle = "#059669";
+    ctx.fillRect(ribbonX, ribbonY + segH * 2, ribbonW, segH);
+
+    // Flor de Patujú decorativa a la derecha de la cartela
+    const patujuSize = Math.round(cardH * 0.44);
+    const patujuX = cardX + cardW - Math.round(cardH * 0.48);
+    const patujuY = cardY + cardH * 0.72;
+    drawPatujuMotif(ctx, patujuX, patujuY, patujuSize);
+
+    // Tipografía editorial tradicional del Oriente Boliviano
+    const info = getLegendByTarget(activeTargetIndex);
+    const textX = ribbonX + ribbonW + Math.round(cardH * 0.2);
+    const maxTextW = Math.max(120, patujuX - patujuSize * 0.85 - textX);
+    const titleFontSize = Math.max(18, Math.round(outW * 0.032));
+    const subFontSize = Math.max(12, Math.round(outW * 0.02));
+
+    ctx.fillStyle = "#fffbeb";
+    ctx.font = `700 ${titleFontSize}px Georgia, "Palatino Linotype", "Times New Roman", serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      isTargetVisible ? info.titulo : "Mural Leyendas de Santa Cruz",
+      textX,
+      cardY + cardH * 0.36,
+      maxTextW
+    );
+
+    ctx.fillStyle = "#fde68a";
+    ctx.font = `600 ${subFontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(
+      "Colegio Británico • Oriente Boliviano • Recuerdo AR",
+      textX,
+      cardY + cardH * 0.7,
+      maxTextW
+    );
+  }
+
   function renderPreviewWithOptionalFrame() {
     if (!rawBaseCanvas) return;
     const outW = rawBaseCanvas.width;
@@ -824,40 +1124,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.drawImage(rawBaseCanvas, 0, 0);
 
     if (frameToggleCheckbox.checked) {
-      const border = Math.max(14, Math.round(outW * 0.022));
-      const footerH = Math.max(88, Math.round(outH * 0.088));
-
-      ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = border;
-      ctx.strokeRect(border / 2, border / 2, outW - border, outH - border);
-
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = Math.max(3, Math.round(border * 0.2));
-      ctx.strokeRect(border * 1.15, border * 1.15, outW - border * 2.3, outH - border * 2.3);
-
-      ctx.fillStyle = "rgba(6, 78, 59, 0.92)";
-      ctx.fillRect(border, outH - footerH - border, outW - border * 2, footerH);
-
-      const info = getLegendByTarget(activeTargetIndex);
-      const titleFontSize = Math.max(20, Math.round(outW * 0.032));
-      const subFontSize = Math.max(14, Math.round(outW * 0.022));
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `700 ${titleFontSize}px system-ui, -apple-system, sans-serif`;
-      ctx.textBaseline = "middle";
-      ctx.fillText(
-        isTargetVisible ? info.titulo : "Mural Leyendas de Santa Cruz",
-        border * 2,
-        outH - border - footerH * 0.62
-      );
-
-      ctx.fillStyle = "#fbbf24";
-      ctx.font = `600 ${subFontSize}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText(
-        "Colegio Británico • Experiencia WebAR",
-        border * 2,
-        outH - border - footerH * 0.28
-      );
+      drawArtisanalOrienteFrame(ctx, outW, outH);
     }
 
     finalCanvas.toBlob(

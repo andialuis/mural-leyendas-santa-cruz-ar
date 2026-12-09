@@ -260,6 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let arSystem = null;
   let isFrontCamera = false;
+  let isSwitchingCamera = false;
   let isTargetVisible = false;
   let activeTargetIndex = 0;
   let currentGroupFilter = "Todas";
@@ -336,7 +337,15 @@ document.addEventListener("DOMContentLoaded", () => {
     arSystem = sceneEl.systems["mindar-image-system"];
   });
 
+  function syncWebcamVideoLayer() {
+    const camVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
+    if (!camVideo) return;
+    camVideo.style.zIndex = "0";
+    camVideo.classList.toggle("selfie-mirror", isFrontCamera);
+  }
+
   sceneEl.addEventListener("arReady", () => {
+    syncWebcamVideoLayer();
     loadingOverlay.classList.add("fade-out");
     setTimeout(() => loadingOverlay.classList.add("hidden"), 450);
   });
@@ -481,20 +490,141 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast(muralVideo.muted ? "Sonido silenciado" : "Sonido activado");
   });
 
-  switchCamBtn.addEventListener("click", () => {
-    if (!arSystem || typeof arSystem.switchCamera !== "function") {
-      showToast("Cambio de cámara no disponible aún");
+  async function acquireCameraStream(targetFacing, previousDeviceId) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { exact: targetFacing } },
+      });
+      return { stream, switched: true };
+    } catch (_) {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === "videoinput");
+        const labelPattern =
+          targetFacing === "user" ? /front|user|selfie|frontal|facetime/i : /back|rear|environment|trasera|main/i;
+        const preferred =
+          cams.find((d) => d.deviceId && d.deviceId !== previousDeviceId && labelPattern.test(d.label || "")) ||
+          cams.find((d) => d.deviceId && d.deviceId !== previousDeviceId);
+        if (preferred) {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { deviceId: { exact: preferred.deviceId } },
+          });
+          return { stream, switched: true };
+        }
+      } catch (_) {
+        // Ignorar errores de enumerateDevices y pasar al fallback seguro
+      }
+
+      const fallbackStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: targetFacing },
+      });
+      return { stream: fallbackStream, switched: false };
+    }
+  }
+
+  async function switchCameraFacing() {
+    if (!arSystem) {
+      showToast("La cámara aún se está iniciando");
       return;
     }
-    try {
-      arSystem.switchCamera();
-      isFrontCamera = !isFrontCamera;
-      switchCamBtn.classList.toggle("active", isFrontCamera);
-      showToast(isFrontCamera ? "Cámara frontal activada" : "Cámara trasera activada");
-    } catch (_) {
-      showToast("Este dispositivo no permite alternar cámaras");
+    if (isSwitchingCamera) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("Este navegador no permite cambiar de cámara");
+      return;
     }
-  });
+
+    isSwitchingCamera = true;
+    switchCamBtn.disabled = true;
+    const nextIsFront = !isFrontCamera;
+    const targetFacing = nextIsFront ? "user" : "environment";
+    showToast(nextIsFront ? "Activando cámara frontal (selfie)..." : "Activando cámara trasera...");
+
+    try {
+      const oldVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
+      const oldTrack = oldVideo && oldVideo.srcObject ? oldVideo.srcObject.getVideoTracks()[0] : null;
+      const oldDeviceId = oldTrack && oldTrack.getSettings ? oldTrack.getSettings().deviceId : null;
+
+      // Restablecer estado visual activo antes de reiniciar el rastreador MindAR
+      isTargetVisible = false;
+      scanningOverlay.classList.remove("is-hidden");
+      trackingDot.classList.remove("found");
+      trackingLabel.textContent = "Buscando mural...";
+      liveInfoCard.classList.add("hidden");
+      activeLegendPill.classList.add("hidden");
+      playPauseBtn.classList.add("hidden");
+      muralVideo.pause();
+      updatePlayPauseUI();
+
+      // Liberar el sensor físico actual (obligatorio en iOS Safari y Android antes de abrir la otra cámara)
+      if (arSystem.controller) {
+        try {
+          arSystem.stop();
+        } catch (_) {
+          if (oldVideo && oldVideo.srcObject) oldVideo.srcObject.getTracks().forEach((t) => t.stop());
+          if (oldVideo) oldVideo.remove();
+        }
+      } else if (oldVideo) {
+        if (oldVideo.srcObject) oldVideo.srcObject.getTracks().forEach((t) => t.stop());
+        oldVideo.remove();
+      }
+
+      const result = await acquireCameraStream(targetFacing, oldDeviceId);
+      const effectiveFront = result.switched ? nextIsFront : isFrontCamera;
+
+      const newVideo = document.createElement("video");
+      newVideo.setAttribute("autoplay", "");
+      newVideo.setAttribute("muted", "");
+      newVideo.setAttribute("playsinline", "");
+      newVideo.setAttribute("webkit-playsinline", "");
+      newVideo.muted = true;
+      newVideo.style.position = "absolute";
+      newVideo.style.top = "0px";
+      newVideo.style.left = "0px";
+      newVideo.style.zIndex = "0";
+      if (effectiveFront) newVideo.classList.add("selfie-mirror");
+
+      const container = arSystem.container || sceneEl.parentNode || document.body;
+      container.appendChild(newVideo);
+      arSystem.video = newVideo;
+
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Video metadata timeout")), 8000);
+        newVideo.addEventListener(
+          "loadedmetadata",
+          () => {
+            clearTimeout(timer);
+            newVideo.setAttribute("width", String(newVideo.videoWidth));
+            newVideo.setAttribute("height", String(newVideo.videoHeight));
+            resolve();
+          },
+          { once: true }
+        );
+        newVideo.srcObject = result.stream;
+        newVideo.play().catch(() => {});
+      });
+
+      isFrontCamera = effectiveFront;
+      switchCamBtn.classList.toggle("active", isFrontCamera);
+      await arSystem._startAR();
+      syncWebcamVideoLayer();
+
+      if (result.switched) {
+        showToast(isFrontCamera ? "Modo selfie activado" : "Cámara trasera activada");
+      } else {
+        showToast("Solo se detectó una cámara disponible en este dispositivo");
+      }
+    } catch (_) {
+      showToast("No se pudo cambiar de cámara; verifica permisos");
+    } finally {
+      isSwitchingCamera = false;
+      switchCamBtn.disabled = false;
+    }
+  }
+
+  switchCamBtn.addEventListener("click", switchCameraFacing);
 
   // =========================================================================
   // Museo Interactivo de las 21 Obras + Narración por Voz

@@ -25,18 +25,31 @@
 }
 
 html,
-body {
+body,
+html.a-fullscreen,
+html.a-fullscreen body {
   margin: 0;
   padding: 0;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background-color: #000;
+  background: transparent !important;
+  background-color: transparent !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--text-light);
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* Video inyectado por MindAR siempre visible debajo del canvas WebGL transparente */
+body > video {
+  z-index: 0 !important;
+  pointer-events: none;
+}
+
+body > video.selfie-mirror {
+  transform: scaleX(-1);
 }
 
 a-scene {
@@ -44,7 +57,16 @@ a-scene {
   inset: 0;
   width: 100vw !important;
   height: 100dvh !important;
+  background: transparent !important;
   z-index: 1;
+}
+
+.a-enter-vr,
+.a-enter-ar,
+.a-enter-xr,
+.a-enter-vr-button,
+.a-enter-ar-button {
+  display: none !important;
 }
 
 .hidden {

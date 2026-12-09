@@ -82,13 +82,13 @@
           </div>
         </button>
 
-        <button id="companion-btn" class="icon-btn" type="button" aria-label="Invocar personaje 3D para foto o selfie" title="Personaje 3D">
+        <button id="companion-btn" class="icon-btn" type="button" aria-label="Invocar personaje del mural para foto o selfie" title="Personaje 2.5D del Mural">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"></path>
             <polyline points="4 6.5 12 11 20 6.5"></polyline>
             <line x1="12" y1="22" x2="12" y2="11"></line>
           </svg>
-          <span class="btn-badge btn-badge-emerald">3D</span>
+          <span class="btn-badge btn-badge-emerald">AR</span>
         </button>
 
         <button id="switch-cam-btn" class="icon-btn" type="button" aria-label="Cambiar cámara frontal o trasera" title="Cambiar cámara">
@@ -136,7 +136,7 @@
           <p id="live-card-meaning" class="live-card-meaning"></p>
           <div class="live-card-actions">
             <button id="live-read-more-btn" class="chip-action chip-primary" type="button">Historia completa</button>
-            <button id="toggle-wall-media-btn" class="chip-action chip-secondary" type="button">Ver Video Estudiantil</button>
+            <button id="toggle-wall-media-btn" class="chip-action chip-secondary" type="button">Ver Estudiantes (sin fondo)</button>
           </div>
         </div>
       </div>
@@ -149,9 +149,9 @@
       </button>
 
       <!-- Dock interactivo para elegir y posar con personajes 3D (Foto / Selfie) -->
-      <div id="companion-dock" class="companion-dock hidden" aria-label="Estudio Selfie 3D">
+      <div id="companion-dock" class="companion-dock hidden" aria-label="Estudio Selfie con Personaje del Mural">
         <div class="companion-dock-head">
-          <span class="companion-hint">Arrastra el personaje • Posa en 3D</span>
+          <span class="companion-hint">Arrastra el personaje • Posa junto a la pintura</span>
           <div class="companion-tools">
             <button id="char-scale-down" class="mini-tool-btn" type="button" aria-label="Reducir personaje" title="Más pequeño">&minus;</button>
             <button id="char-scale-up" class="mini-tool-btn" type="button" aria-label="Agrandar personaje" title="Más grande">+</button>
@@ -262,7 +262,7 @@
       <!-- Atributos obligatorios para iOS Safari y Android Chrome -->
       <video
         id="mural-video"
-        src="./assets/animacion.mp4"
+        src="./assets/videos/alpha/target_0_alpha.mp4"
         preload="auto"
         loop
         muted

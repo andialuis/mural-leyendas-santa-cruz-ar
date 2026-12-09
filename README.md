@@ -2,15 +2,16 @@
 
 Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image Tracking)** 100% gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5**.
 
-> **Estado:** **Lista para usar (v2.4).** Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **9 personajes 3D animados en tiempo real** (`js/ar-characters-3d.js`), Estudio Foto/Selfie 3D con arrastre táctil, marco artesanal del Oriente boliviano, **8 videos AR** (`assets/videos/target_0.mp4` .. `target_7.mp4`), galería visual de **21 obras** en `assets/galeria/`, museo cultural y contador global de accesos.
+> **Estado:** **Lista para usar (v2.5).** Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales del mural en relieve 2.5D interactivo** (`assets/personajes_png/*.png` + `js/ar-characters-3d.js`), **6 presentaciones estudiantiles con recorte sin fondo en tiempo real** mediante shader GLSL `stacked-alpha` (`assets/videos/alpha/target_*_alpha.mp4`), Estudio Foto/Selfie con marco artesanal del Oriente boliviano, galería visual de **21 obras** en `assets/galeria/`, museo cultural y contador global de accesos.
 
 ---
 
-## Características Principales (v2.4)
+## Características Principales (v2.5)
 
-- **Personajes 3D que cobran vida (`ar-character-3d`):**
-  - **En el Mural:** Al enfocar cualquiera de las 8 zonas compiladas, el personaje correspondiente (**El Carretón Fantasma**, **La Viudita**, **El Jichi**, **El Duende**, **El Guajojó**, **Angelito Chiquitano**, **Tajibo Dorado** o **Patujú y Saó**) emerge en 3D frente a la pintura con iluminación, partículas y placa artesanal, con botón para alternar al **Video Estudiantil**.
-  - **En Modo Foto / Selfie 3D (`#companion-btn` / `#companion-dock`):** Invoca a cualquiera de los **9 personajes 3D** (incluyendo al **Abuelo Chiquitano**) junto a ti (con activación automática al girar a cámara selfie), arrástralo con un dedo, ajusta su tamaño o rótalo 360° para posar en tu foto o selfie.
+- **Personajes Reales del Mural que Cobran Vida (`ar-character-3d`, Relieve 2.5D):**
+  - **En el Mural:** Al enfocar cualquiera de las 8 zonas compiladas, el recorte PNG real pintado por los estudiantes (**El Carretón**, **La Viudita**, **El Jichi**, **El Duende**, **El Guajojó**, **Angelito Chiquitano**, **Tajibo Amarillo** o **Patujú y Saó**) emerge frente a la pintura con curvatura escultórica 2.5D, sombra sobre la pared, deformación orgánica, chispas y placa artesanal.
+  - **Estudiantes sin Fondo (Efecto Croma Multi-Navegador `stacked-alpha`):** Pulsa **«Ver Estudiantes (sin fondo)»** para ver a los estudiantes del Colegio Británico exponiendo directamente sobre el mural o la cámara en vivo sin ningún recuadro de fondo (H.264 `yuv420p` con máscara alpha apilada compatible con iOS Safari y Android Chrome).
+  - **En Modo Foto / Selfie (`#companion-btn` / `#companion-dock`):** Invoca cualquiera de los **15 personajes reales del mural** (incluyendo **Abuelo Chiquitano**, **El Bohemio**, **Mojón con Cara**, **El Toborochi**, **El Chiriguano**, **El Cañoto** y **La Madre India**) junto a ti (autoactivado al pasar a cámara selfie), arrástralo con un dedo, ajusta su tamaño o rótalo para tu foto o selfie.
 - **Marco Artesanal del Oriente Boliviano:** Madera tallada de tajibo/urundel, ribete terracota, guarda tejida chiquitana/guaraní, 4 esquineros con **Cruz Potenzada cruceña**, cinta **Verde-Blanco-Verde** y **Flor de Patujú** en la cartela.
 - **Tarjeta Cultural en Vivo (`#live-info-card`) y Museo de las 21 Obras (`#story-drawer`):** Filtros por categorías (**Todas (21)**, **Leyendas (9)**, **Monumentos (3)**, **Símbolos y Tradición (6)** y **Flora y Fauna (3)**) con fotografía HD y significado simbólico (`¿Qué representa esta imagen?`).
 - **Contador Global de Accesos (`#visit-pill`):** Registra visitas en tiempo real mediante API JSON gratuita (Abacus + respaldo CountAPI + almacenamiento local offline).
@@ -39,9 +40,9 @@ Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image T
 - `index.html`: Escena A-Frame + MindAR (8 entidades `.mural-target`), HUD táctil, visor en vivo y museo cultural.
 - `css/styles.css`: Diseño móvil *glassmorphism*, retícula de escaneo, barras de ecualización y chips de categoría.
 - `js/leyendas-data.js`: Base cultural de las 21 obras del mural (significados, historias, autores, categorías y rutas multimedia).
-- `js/ar-characters-3d.js`: Motor procedural Three.js/A-Frame con los 9 personajes 3D animados del Oriente boliviano.
-- `js/app.js`: Shaders (`chromakey`), placas 3D (`ar-plaque`), cambio de cámara trasera/selfie, Estudio Selfie 3D, contador de accesos y marco artesanal Canvas.
-- `assets/`: `targets.mind`, `animacion.mp4`, `videos/target_0..7.mp4`, `galeria/01..21.jpg` y `targets_referencia/`.
+- `js/ar-characters-3d.js`: Motor 2.5D Three.js/A-Frame que carga los 15 recortes PNG reales del mural (`assets/personajes_png/`) y los anima en relieve con sombra y partículas.
+- `js/app.js`: Shaders GLSL (`stacked-alpha` para video estudiantil sin fondo y `chromakey`), placas 3D (`ar-plaque`), cambio de cámara trasera/selfie, Estudio Selfie, contador de accesos y marco artesanal Canvas.
+- `assets/`: `targets.mind`, `animacion.mp4`, `personajes_png/` (15 PNG reales del mural), `videos/alpha/` (6 MP4 stacked-alpha sin fondo), `videos/target_0..7.mp4`, `galeria/01..21.jpg` y `targets_referencia/`.
 - `generar_qr.py` e `INICIAR_SERVIDOR_LOCAL.bat`: Utilidades para pruebas locales y generación de QR imprimible.
 
 ---

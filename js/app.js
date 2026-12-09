@@ -47,6 +47,57 @@ if (typeof AFRAME !== "undefined") {
     });
   }
 
+  // 1b. Shader Stacked-Alpha para videos estudiantiles sin fondo (compatible iOS Safari + Android Chrome)
+  // Top half (v: 0.502..0.998) = RGB estudiantes | Bottom half (v: 0.002..0.498) = Mascara Alpha
+  if (!AFRAME.shaders["stacked-alpha"]) {
+    AFRAME.registerShader("stacked-alpha", {
+      schema: {
+        src: { type: "map" },
+      },
+      init: function (data) {
+        const videoEl =
+          typeof data.src === "string"
+            ? document.querySelector(data.src)
+            : data.src && data.src.tagName === "VIDEO"
+              ? data.src
+              : document.getElementById("mural-video");
+        const texture = new THREE.VideoTexture(videoEl);
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = false;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        this.material = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: {
+            tex: { value: texture },
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D tex;
+            varying vec2 vUv;
+            void main() {
+              vec2 uvRgb = vec2(vUv.x, clamp(0.502 + vUv.y * 0.496, 0.502, 0.998));
+              vec2 uvAlpha = vec2(vUv.x, clamp(0.002 + vUv.y * 0.496, 0.002, 0.498));
+              vec3 rgb = texture2D(tex, uvRgb).rgb;
+              float rawA = texture2D(tex, uvAlpha).r;
+              float alpha = smoothstep(0.16, 0.74, rawA);
+              if (alpha < 0.04) discard;
+              gl_FragColor = vec4(rgb, alpha);
+            }
+          `,
+        });
+      },
+    });
+  }
+
   // 2. Componente 3D 'mural-aura': partículas doradas y esmeraldas flotando en 3D alrededor del mural
   if (!AFRAME.components["mural-aura"]) {
     AFRAME.registerComponent("mural-aura", {
@@ -350,21 +401,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Autoajustar el plano <a-video> manteniendo relación de aspecto sin desbordar el marco
-  muralVideo.addEventListener("loadedmetadata", () => {
-    if (muralVideo.videoWidth && muralVideo.videoHeight) {
-      const ratio = muralVideo.videoHeight / muralVideo.videoWidth;
-      let planeW = 0.94;
-      let planeH = planeW * ratio;
-      if (planeH > 1.12) {
-        planeH = 1.12;
-        planeW = planeH / ratio;
-      }
-      arVideoPlanes.forEach((plane) => {
-        plane.setAttribute("width", planeW.toFixed(4));
-        plane.setAttribute("height", planeH.toFixed(4));
-      });
+  function resizeVideoPlanesForMetadata() {
+    if (!muralVideo.videoWidth || !muralVideo.videoHeight) return;
+    const activeInfo = getLegendByTarget(activeTargetIndex);
+    const isStacked = !!(activeInfo && activeInfo.isStackedAlpha);
+    const displayH = isStacked ? muralVideo.videoHeight / 2 : muralVideo.videoHeight;
+    const ratio = displayH / muralVideo.videoWidth;
+    let planeW = ratio > 1.25 ? 0.72 : 0.94;
+    let planeH = planeW * ratio;
+    if (planeH > 1.18) {
+      planeH = 1.18;
+      planeW = planeH / ratio;
     }
-  });
+    arVideoPlanes.forEach((plane) => {
+      plane.setAttribute("width", planeW.toFixed(4));
+      plane.setAttribute("height", planeH.toFixed(4));
+    });
+  }
+
+  muralVideo.addEventListener("loadedmetadata", resizeVideoPlanesForMetadata);
 
   // Fallback si no existe targets.mind o falla cámara
   fetch("./assets/targets.mind", { method: "HEAD" })
@@ -496,6 +551,19 @@ document.addEventListener("DOMContentLoaded", () => {
       easing: "easeOutBack",
     });
 
+    const charEl = targetEl.querySelector(".ar-wall-character");
+    if (charEl) {
+      charEl.removeAttribute("animation__popz");
+      charEl.setAttribute("position", "0 -0.04 0.02");
+      charEl.setAttribute("animation__popz", {
+        property: "position",
+        from: "0 -0.04 0.02",
+        to: "0 -0.04 0.34",
+        dur: 680,
+        easing: "easeOutBack",
+      });
+    }
+
     const glow = targetEl.querySelector(".ar-glow-frame");
     if (glow) {
       glow.setAttribute("animation__pulse", {
@@ -531,12 +599,28 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!targetEl) return;
     const charEl = targetEl.querySelector(".ar-wall-character");
     const vidEl = targetEl.querySelector(".ar-video-plane");
+    const info = getLegendByTarget(activeTargetIndex);
+    const isStacked = !!(info && info.isStackedAlpha);
+
     if (charEl) charEl.setAttribute("visible", String(!wallShowVideo));
-    if (vidEl) vidEl.setAttribute("visible", String(wallShowVideo));
+    if (vidEl) {
+      vidEl.setAttribute(
+        "material",
+        isStacked
+          ? "shader: stacked-alpha; src: #mural-video; transparent: true;"
+          : "shader: flat; src: #mural-video; transparent: true; alphaTest: 0.02;"
+      );
+      vidEl.setAttribute("visible", String(wallShowVideo));
+    }
     if (toggleWallMediaBtn) {
-      toggleWallMediaBtn.textContent = wallShowVideo ? "Ver Personaje 3D" : "Ver Video Estudiantil";
+      toggleWallMediaBtn.textContent = wallShowVideo
+        ? "Ver Personaje del Mural"
+        : isStacked
+          ? "Ver Estudiantes (sin fondo)"
+          : "Ver Animación";
     }
     playPauseBtn.classList.toggle("hidden", !wallShowVideo || !isTargetVisible);
+    resizeVideoPlanesForMetadata();
   }
 
   function syncScanningVisibility() {
@@ -562,7 +646,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { depth, visibleW, visibleH } = getCompanionProjection();
     const posX = companionNorm.nx * (visibleW * 0.42);
     const posY = companionNorm.ny * (visibleH * 0.36);
-    const worldScale = visibleH * 0.46 * companionScale;
+    const worldScale = visibleH * 0.56 * companionScale;
 
     companionRig.setAttribute("position", `${posX.toFixed(2)} ${posY.toFixed(2)} ${(-depth).toFixed(2)}`);
     companionRig.setAttribute("rotation", `0 ${companionRotY.toFixed(1)} 0`);
@@ -588,9 +672,9 @@ document.addEventListener("DOMContentLoaded", () => {
         renderCompanionChips();
         if (companionActive) {
           trackingDot.classList.add("found");
-          trackingLabel.textContent = `3D: ${item.label}`;
+          trackingLabel.textContent = `AR: ${item.label}`;
         }
-        showToast(`${item.label} en escena 3D`);
+        showToast(`${item.label} del mural en escena`);
       });
       companionChips.appendChild(btn);
     });
@@ -612,9 +696,9 @@ document.addEventListener("DOMContentLoaded", () => {
     syncScanningVisibility();
 
     if (companionActive) {
-      const label = window.MURAL_AR_CHARACTERS ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId) : "Personaje 3D";
+      const label = window.MURAL_AR_CHARACTERS ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId) : "Personaje del Mural";
       trackingDot.classList.add("found");
-      trackingLabel.textContent = `3D: ${label}`;
+      trackingLabel.textContent = `AR: ${label}`;
     } else if (!isTargetVisible) {
       trackingDot.classList.remove("found");
       trackingLabel.textContent = "Buscando mural...";
@@ -627,7 +711,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const defaultChar = isTargetVisible && mapChar ? mapChar[activeTargetIndex] || "duende" : companionCharId;
       setCompanionActive(!companionActive, defaultChar);
       if (companionActive) {
-        showToast("Arrastra el personaje y tómate tu foto o selfie 3D");
+        showToast("Arrastra el personaje del mural y tómate tu foto o selfie");
       }
     });
   }
@@ -918,7 +1002,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (result.switched) {
-        showToast(isFrontCamera ? "Modo selfie con personaje 3D activado" : "Cámara trasera activada");
+        showToast(isFrontCamera ? "Modo selfie con personaje del mural activado" : "Cámara trasera activada");
       } else {
         showToast("Solo se detectó una cámara disponible en este dispositivo");
       }
@@ -1297,7 +1381,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const info = getLegendByTarget(activeTargetIndex);
     const companionLabel =
       companionActive && window.MURAL_AR_CHARACTERS
-        ? `Con ${window.MURAL_AR_CHARACTERS.getLabel(companionCharId)} en 3D`
+        ? `Con ${window.MURAL_AR_CHARACTERS.getLabel(companionCharId)} • Mural AR`
         : null;
     const frameTitle = isTargetVisible ? info.titulo : companionLabel || "Mural Leyendas de Santa Cruz";
     const textX = ribbonX + ribbonW + Math.round(cardH * 0.2);

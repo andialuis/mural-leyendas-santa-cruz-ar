@@ -16,12 +16,17 @@
   <!-- A-Frame >= 1.4.2 y MindAR >= 1.2.5 (100% Gratuito y Open Source) -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <script src="./js/leyendas-data.js"></script>
+  <script src="./js/ar-characters-3d.js"></script>
 
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
   <!-- Flash fotográfico al disparar -->
   <div id="capture-flash" class="capture-flash" aria-hidden="true"></div>
+
+  <!-- Superficie táctil invisible para arrastrar el personaje 3D en Modo Foto/Selfie -->
+  <div id="drag-stage" class="drag-stage hidden" aria-hidden="true"></div>
 
   <!-- Overlay inicial de carga / fallback -->
   <div id="loading-overlay" class="overlay-screen">
@@ -77,6 +82,15 @@
           </div>
         </button>
 
+        <button id="companion-btn" class="icon-btn" type="button" aria-label="Invocar personaje 3D para foto o selfie" title="Personaje 3D">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"></path>
+            <polyline points="4 6.5 12 11 20 6.5"></polyline>
+            <line x1="12" y1="22" x2="12" y2="11"></line>
+          </svg>
+          <span class="btn-badge btn-badge-emerald">3D</span>
+        </button>
+
         <button id="switch-cam-btn" class="icon-btn" type="button" aria-label="Cambiar cámara frontal o trasera" title="Cambiar cámara">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
@@ -122,6 +136,7 @@
           <p id="live-card-meaning" class="live-card-meaning"></p>
           <div class="live-card-actions">
             <button id="live-read-more-btn" class="chip-action chip-primary" type="button">Historia completa</button>
+            <button id="toggle-wall-media-btn" class="chip-action chip-secondary" type="button">Ver Video Estudiantil</button>
           </div>
         </div>
       </div>
@@ -132,6 +147,20 @@
         <span class="legend-pill-title" id="legend-pill-title">El Carretón de la Otra Vida</span>
         <span class="legend-pill-cta">Ver ficha &rsaquo;</span>
       </button>
+
+      <!-- Dock interactivo para elegir y posar con personajes 3D (Foto / Selfie) -->
+      <div id="companion-dock" class="companion-dock hidden" aria-label="Estudio Selfie 3D">
+        <div class="companion-dock-head">
+          <span class="companion-hint">Arrastra el personaje • Posa en 3D</span>
+          <div class="companion-tools">
+            <button id="char-scale-down" class="mini-tool-btn" type="button" aria-label="Reducir personaje" title="Más pequeño">&minus;</button>
+            <button id="char-scale-up" class="mini-tool-btn" type="button" aria-label="Agrandar personaje" title="Más grande">+</button>
+            <button id="char-rotate-btn" class="mini-tool-btn" type="button" aria-label="Girar personaje 3D" title="Girar">&#8635;</button>
+            <button id="close-companion-btn" class="mini-tool-btn mini-tool-close" type="button" aria-label="Ocultar personaje 3D" title="Cerrar">&times;</button>
+          </div>
+        </div>
+        <div id="companion-chips" class="companion-chips"></div>
+      </div>
 
       <div class="capture-wrapper">
         <button id="capture-btn" class="shutter-btn" type="button" aria-label="Tomar fotografía con Realidad Aumentada">
@@ -224,7 +253,7 @@
     id="ar-scene"
     mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights: true, preserveDrawingBuffer: true, antialias: true, alpha: true"
+    renderer="colorManagement: true, preserveDrawingBuffer: true, antialias: true, alpha: true"
     vr-mode-ui="enabled: false"
     xr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
@@ -243,14 +272,25 @@
       ></video>
     </a-assets>
 
-    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+    <!-- Iluminación 3D cálida cruceña para materiales metálicos, madera y alas -->
+    <a-light type="ambient" color="#fff7ed" intensity="0.95"></a-light>
+    <a-light type="directional" color="#fffbeb" intensity="1.2" position="1.4 2.2 2.0"></a-light>
+    <a-light type="directional" color="#34d399" intensity="0.48" position="-1.5 -0.8 1.2"></a-light>
 
-    <!-- Entidades multi-target (0..7) con efectos 3D: pop-in, aura luminosa, partículas y placa flotante -->
+    <a-camera position="0 0 0" look-controls="enabled: false">
+      <!-- Personaje 3D interactivo anclado en vista de cámara para Fotos y Selfies -->
+      <a-entity id="companion-rig" visible="false" position="18 -10 -250">
+        <a-entity id="companion-character" ar-character-3d="character: duende; scaleFactor: 100"></a-entity>
+      </a-entity>
+    </a-camera>
+
+    <!-- Entidades multi-target (0..7): personaje 3D animado saltando del mural + placa artesanal + video conmutable -->
     <a-entity id="mural-target-0" class="mural-target" data-target-index="0" mindar-image-target="targetIndex: 0">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.96" height="1.0" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: El Carretón de la Otra Vida; tag: LEYENDA TRADICIONAL" position="0 0.66 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.66 0.08; to: 0 0.71 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: carreton; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.96" height="1.0" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Carretón de la Otra Vida; tag: LEYENDA TRADICIONAL" position="0 0.68 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.14; to: 0 0.73 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -258,8 +298,9 @@
     <a-entity id="mural-target-1" class="mural-target" data-target-index="1" mindar-image-target="targetIndex: 1">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.24; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: La Viudita; tag: LEYENDA URBANA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: viudita; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: La Viudita; tag: LEYENDA URBANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -267,8 +308,9 @@
     <a-entity id="mural-target-2" class="mural-target" data-target-index="2" mindar-image-target="targetIndex: 2">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.26; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: El Jichi; tag: MITO ECOLÓGICO" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: jichi; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Jichi; tag: MITO ECOLÓGICO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -276,8 +318,9 @@
     <a-entity id="mural-target-3" class="mural-target" data-target-index="3" mindar-image-target="targetIndex: 3">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: El Duende; tag: LEYENDA FOLCLÓRICA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: duende; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Duende; tag: LEYENDA FOLCLÓRICA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -285,8 +328,9 @@
     <a-entity id="mural-target-4" class="mural-target" data-target-index="4" mindar-image-target="targetIndex: 4">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: El Guajojó; tag: LEYENDA CHIQUITANA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: guajojo; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Guajojó; tag: LEYENDA CHIQUITANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -294,8 +338,9 @@
     <a-entity id="mural-target-5" class="mural-target" data-target-index="5" mindar-image-target="targetIndex: 5">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: El Angelito Chiquitano; tag: ARTE MISIONAL" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: angelito; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Angelito Chiquitano; tag: ARTE MISIONAL" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -303,8 +348,9 @@
     <a-entity id="mural-target-6" class="mural-target" data-target-index="6" mindar-image-target="targetIndex: 6">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: El Tajibo Amarillo; tag: FLORA EMBLEMÁTICA" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: tajibo; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: El Tajibo Amarillo; tag: FLORA EMBLEMÁTICA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
@@ -312,14 +358,14 @@
     <a-entity id="mural-target-7" class="mural-target" data-target-index="7" mindar-image-target="targetIndex: 7">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
-        <a-video class="ar-video-plane" src="#mural-video" position="0 0 0.02" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
-        <a-plane class="ar-plaque" ar-plaque="title: Ley del Cruceño: Hospitalidad; tag: IDENTIDAD CULTURAL" position="0 0.68 0.08" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.08; to: 0 0.73 0.11; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: patuju; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: Ley del Cruceño: Hospitalidad; tag: IDENTIDAD CULTURAL" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 65"></a-entity>
       </a-entity>
     </a-entity>
   </a-scene>
 
-  <script src="./js/leyendas-data.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

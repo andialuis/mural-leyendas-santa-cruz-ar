@@ -232,6 +232,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const soundBtn = document.getElementById("sound-btn");
   const iconMuted = document.getElementById("icon-muted");
   const iconUnmuted = document.getElementById("icon-unmuted");
+  const companionBtn = document.getElementById("companion-btn");
   const switchCamBtn = document.getElementById("switch-cam-btn");
   const catalogBtn = document.getElementById("catalog-btn");
 
@@ -242,7 +243,19 @@ document.addEventListener("DOMContentLoaded", () => {
   const liveCardTitle = document.getElementById("live-card-title");
   const liveCardMeaning = document.getElementById("live-card-meaning");
   const liveReadMoreBtn = document.getElementById("live-read-more-btn");
+  const toggleWallMediaBtn = document.getElementById("toggle-wall-media-btn");
   const minimizeLiveCard = document.getElementById("minimize-live-card");
+
+  // Estudio Selfie / Foto 3D
+  const dragStage = document.getElementById("drag-stage");
+  const companionRig = document.getElementById("companion-rig");
+  const companionCharacter = document.getElementById("companion-character");
+  const companionDock = document.getElementById("companion-dock");
+  const companionChips = document.getElementById("companion-chips");
+  const charScaleDownBtn = document.getElementById("char-scale-down");
+  const charScaleUpBtn = document.getElementById("char-scale-up");
+  const charRotateBtn = document.getElementById("char-rotate-btn");
+  const closeCompanionBtn = document.getElementById("close-companion-btn");
 
   const activeLegendPill = document.getElementById("active-legend-pill");
   const pillTagMini = document.getElementById("pill-tag-mini");
@@ -291,6 +304,13 @@ document.addEventListener("DOMContentLoaded", () => {
   let toastTimer = null;
   let liveCardMinimized = false;
   let currentAccessCount = null;
+  let wallShowVideo = false;
+  let companionActive = false;
+  let companionCharId = "duende";
+  // Coordenadas normalizadas en pantalla (-0.85..0.85 horizontal, -0.75..0.75 vertical)
+  let companionNorm = { nx: 0.34, ny: -0.06 };
+  let companionScale = 1.0;
+  let companionRotY = -14;
 
   function showToast(msg, duration = 2600) {
     toastEl.textContent = msg;
@@ -507,16 +527,174 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function syncWallTargetMediaMode(targetEl) {
+    if (!targetEl) return;
+    const charEl = targetEl.querySelector(".ar-wall-character");
+    const vidEl = targetEl.querySelector(".ar-video-plane");
+    if (charEl) charEl.setAttribute("visible", String(!wallShowVideo));
+    if (vidEl) vidEl.setAttribute("visible", String(wallShowVideo));
+    if (toggleWallMediaBtn) {
+      toggleWallMediaBtn.textContent = wallShowVideo ? "Ver Personaje 3D" : "Ver Video Estudiantil";
+    }
+    playPauseBtn.classList.toggle("hidden", !wallShowVideo || !isTargetVisible);
+  }
+
+  function syncScanningVisibility() {
+    const hide = isTargetVisible || companionActive;
+    scanningOverlay.classList.toggle("is-hidden", hide);
+  }
+
+  function getCompanionProjection() {
+    const cam = sceneEl && sceneEl.camera;
+    const near = cam && cam.near ? cam.near : 10;
+    const fovDeg = cam && cam.fov ? cam.fov : 45;
+    const aspect =
+      cam && cam.aspect ? cam.aspect : window.innerWidth / Math.max(1, window.innerHeight);
+    // Posicionar siempre bien adentro del rango [near, far] calibrado por MindAR
+    const depth = Math.max(220, near * 24);
+    const visibleH = 2 * depth * Math.tan((fovDeg * Math.PI) / 360);
+    const visibleW = visibleH * aspect;
+    return { depth, visibleW, visibleH };
+  }
+
+  function applyCompanionTransform() {
+    if (!companionRig || !companionCharacter) return;
+    const { depth, visibleW, visibleH } = getCompanionProjection();
+    const posX = companionNorm.nx * (visibleW * 0.42);
+    const posY = companionNorm.ny * (visibleH * 0.36);
+    const worldScale = visibleH * 0.46 * companionScale;
+
+    companionRig.setAttribute("position", `${posX.toFixed(2)} ${posY.toFixed(2)} ${(-depth).toFixed(2)}`);
+    companionRig.setAttribute("rotation", `0 ${companionRotY.toFixed(1)} 0`);
+    companionCharacter.setAttribute(
+      "ar-character-3d",
+      `character: ${companionCharId}; scaleFactor: ${worldScale.toFixed(2)}`
+    );
+  }
+
+  function renderCompanionChips() {
+    if (!companionChips || !window.MURAL_AR_CHARACTERS) return;
+    companionChips.innerHTML = "";
+    window.MURAL_AR_CHARACTERS.catalog.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "char-chip";
+      btn.dataset.char = item.id;
+      btn.textContent = item.label;
+      btn.classList.toggle("active", item.id === companionCharId);
+      btn.addEventListener("click", () => {
+        companionCharId = item.id;
+        applyCompanionTransform();
+        renderCompanionChips();
+        if (companionActive) {
+          trackingDot.classList.add("found");
+          trackingLabel.textContent = `3D: ${item.label}`;
+        }
+        showToast(`${item.label} en escena 3D`);
+      });
+      companionChips.appendChild(btn);
+    });
+  }
+
+  function setCompanionActive(active, preferredCharId = null) {
+    companionActive = !!active;
+    if (preferredCharId) companionCharId = preferredCharId;
+    if (companionActive) {
+      companionNorm.nx = isFrontCamera ? 0.36 : 0.0;
+      companionNorm.ny = -0.04;
+      applyCompanionTransform();
+      renderCompanionChips();
+    }
+    if (companionRig) companionRig.setAttribute("visible", String(companionActive));
+    if (companionDock) companionDock.classList.toggle("hidden", !companionActive);
+    if (dragStage) dragStage.classList.toggle("hidden", !companionActive);
+    if (companionBtn) companionBtn.classList.toggle("active", companionActive);
+    syncScanningVisibility();
+
+    if (companionActive) {
+      const label = window.MURAL_AR_CHARACTERS ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId) : "Personaje 3D";
+      trackingDot.classList.add("found");
+      trackingLabel.textContent = `3D: ${label}`;
+    } else if (!isTargetVisible) {
+      trackingDot.classList.remove("found");
+      trackingLabel.textContent = "Buscando mural...";
+    }
+  }
+
+  if (companionBtn) {
+    companionBtn.addEventListener("click", () => {
+      const mapChar = window.MURAL_AR_CHARACTERS && window.MURAL_AR_CHARACTERS.byTargetIndex;
+      const defaultChar = isTargetVisible && mapChar ? mapChar[activeTargetIndex] || "duende" : companionCharId;
+      setCompanionActive(!companionActive, defaultChar);
+      if (companionActive) {
+        showToast("Arrastra el personaje y tómate tu foto o selfie 3D");
+      }
+    });
+  }
+
+  if (closeCompanionBtn) closeCompanionBtn.addEventListener("click", () => setCompanionActive(false));
+  if (charScaleDownBtn) {
+    charScaleDownBtn.addEventListener("click", () => {
+      companionScale = Math.max(0.45, companionScale - 0.14);
+      applyCompanionTransform();
+    });
+  }
+  if (charScaleUpBtn) {
+    charScaleUpBtn.addEventListener("click", () => {
+      companionScale = Math.min(1.85, companionScale + 0.14);
+      applyCompanionTransform();
+    });
+  }
+  if (charRotateBtn) {
+    charRotateBtn.addEventListener("click", () => {
+      companionRotY = (companionRotY + 45) % 360;
+      applyCompanionTransform();
+    });
+  }
+
+  // Arrastre táctil con 1 dedo mapeado 1:1 en pantalla para ubicar el personaje 3D
+  if (dragStage) {
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    dragStage.addEventListener("pointerdown", (e) => {
+      if (!companionActive) return;
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      dragStage.setPointerCapture(e.pointerId);
+    });
+    dragStage.addEventListener("pointermove", (e) => {
+      if (!dragging || !companionActive) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      companionNorm.nx = Math.max(-0.92, Math.min(0.92, companionNorm.nx + (dx / Math.max(320, window.innerWidth)) * 2.2));
+      companionNorm.ny = Math.max(-0.82, Math.min(0.82, companionNorm.ny - (dy / Math.max(480, window.innerHeight)) * 2.5));
+      applyCompanionTransform();
+    });
+    const endDrag = () => {
+      dragging = false;
+    };
+    dragStage.addEventListener("pointerup", endDrag);
+    dragStage.addEventListener("pointercancel", endDrag);
+  }
+
+  window.addEventListener("resize", () => {
+    if (companionActive) applyCompanionTransform();
+  });
+
   function attachTargetListeners(el, idx) {
     el.addEventListener("targetFound", async () => {
       activeTargetIndex = idx;
       isTargetVisible = true;
       const info = getLegendByTarget(idx);
 
-      scanningOverlay.classList.add("is-hidden");
+      syncScanningVisibility();
       trackingDot.classList.add("found");
       trackingLabel.textContent = info.titulo;
-      playPauseBtn.classList.remove("hidden");
+      syncWallTargetMediaMode(el);
 
       animateStageIn(el);
       showLiveContextFor(info);
@@ -528,12 +706,14 @@ document.addEventListener("DOMContentLoaded", () => {
         muralVideo.load();
       }
 
-      try {
-        await muralVideo.play();
-      } catch (_) {
-        muralVideo.muted = true;
-        updateSoundUI();
-        muralVideo.play().catch(() => {});
+      if (wallShowVideo) {
+        try {
+          await muralVideo.play();
+        } catch (_) {
+          muralVideo.muted = true;
+          updateSoundUI();
+          muralVideo.play().catch(() => {});
+        }
       }
       updatePlayPauseUI();
     });
@@ -541,9 +721,11 @@ document.addEventListener("DOMContentLoaded", () => {
     el.addEventListener("targetLost", () => {
       if (activeTargetIndex !== idx) return;
       isTargetVisible = false;
-      scanningOverlay.classList.remove("is-hidden");
-      trackingDot.classList.remove("found");
-      trackingLabel.textContent = "Buscando mural...";
+      syncScanningVisibility();
+      if (!companionActive) {
+        trackingDot.classList.remove("found");
+        trackingLabel.textContent = "Buscando mural...";
+      }
       liveInfoCard.classList.add("hidden");
       activeLegendPill.classList.add("hidden");
       playPauseBtn.classList.add("hidden");
@@ -555,6 +737,26 @@ document.addEventListener("DOMContentLoaded", () => {
   targetEntities.forEach((el) => {
     attachTargetListeners(el, Number(el.dataset.targetIndex || 0));
   });
+
+  if (toggleWallMediaBtn) {
+    toggleWallMediaBtn.addEventListener("click", async () => {
+      wallShowVideo = !wallShowVideo;
+      const activeEl = document.getElementById(`mural-target-${activeTargetIndex}`);
+      syncWallTargetMediaMode(activeEl);
+      if (wallShowVideo && isTargetVisible) {
+        try {
+          await muralVideo.play();
+        } catch (_) {
+          muralVideo.muted = true;
+          updateSoundUI();
+          muralVideo.play().catch(() => {});
+        }
+      } else {
+        muralVideo.pause();
+      }
+      updatePlayPauseUI();
+    });
+  }
 
   minimizeLiveCard.addEventListener("click", () => {
     liveCardMinimized = true;
@@ -708,8 +910,15 @@ document.addEventListener("DOMContentLoaded", () => {
       await arSystem._startAR();
       syncWebcamVideoLayer();
 
+      if (isFrontCamera && !companionActive) {
+        const mapChar = window.MURAL_AR_CHARACTERS && window.MURAL_AR_CHARACTERS.byTargetIndex;
+        setCompanionActive(true, (mapChar && mapChar[activeTargetIndex]) || "duende");
+      } else {
+        syncScanningVisibility();
+      }
+
       if (result.switched) {
-        showToast(isFrontCamera ? "Modo selfie activado" : "Cámara trasera activada");
+        showToast(isFrontCamera ? "Modo selfie con personaje 3D activado" : "Cámara trasera activada");
       } else {
         showToast("Solo se detectó una cámara disponible en este dispositivo");
       }
@@ -1086,6 +1295,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Tipografía editorial tradicional del Oriente Boliviano
     const info = getLegendByTarget(activeTargetIndex);
+    const companionLabel =
+      companionActive && window.MURAL_AR_CHARACTERS
+        ? `Con ${window.MURAL_AR_CHARACTERS.getLabel(companionCharId)} en 3D`
+        : null;
+    const frameTitle = isTargetVisible ? info.titulo : companionLabel || "Mural Leyendas de Santa Cruz";
     const textX = ribbonX + ribbonW + Math.round(cardH * 0.2);
     const maxTextW = Math.max(120, patujuX - patujuSize * 0.85 - textX);
     const titleFontSize = Math.max(18, Math.round(outW * 0.032));
@@ -1095,12 +1309,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.font = `700 ${titleFontSize}px Georgia, "Palatino Linotype", "Times New Roman", serif`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(
-      isTargetVisible ? info.titulo : "Mural Leyendas de Santa Cruz",
-      textX,
-      cardY + cardH * 0.36,
-      maxTextW
-    );
+    ctx.fillText(frameTitle, textX, cardY + cardH * 0.36, maxTextW);
 
     ctx.fillStyle = "#fde68a";
     ctx.font = `600 ${subFontSize}px system-ui, -apple-system, sans-serif`;
@@ -1176,6 +1385,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const mirrorVideo = isFrontCamera || isElementMirrored(webcamVideo);
     drawCover(ctx, webcamVideo, webcamVideo.videoWidth, webcamVideo.videoHeight, outW, outH, mirrorVideo);
+
+    // Render síncrono en el mismo frame antes de leer el buffer WebGL (garantiza captura 3D en iOS/Android)
+    if (sceneEl.renderer && sceneEl.object3D && sceneEl.camera) {
+      sceneEl.renderer.render(sceneEl.object3D, sceneEl.camera);
+    }
     drawCover(ctx, arCanvas, arCanvas.width, arCanvas.height, outW, outH, isElementMirrored(arCanvas));
 
     rawBaseCanvas = baseCanvas;

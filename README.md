@@ -2,11 +2,11 @@
 
 Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image Tracking)** 100% gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5**.
 
-> **Estado:** **Lista para usar (v2.10).** Optimizada tras auditoría técnica y de accesibilidad (WCAG AA), ahora con **animación IA de fotos capturadas en 3 estilos** (**Mural Cruceño**, **Leyenda Mágica** y **Holograma 3D**) mediante **Gemini Nano Banana 2.1** detrás de un **Cloudflare Worker proxy cifrado** y exportación a video (`MP4`/`WebM`) o `GIF`. Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales en relieve 2.5D** cargados en **WebP transparente** (`assets/personajes_webp/*.webp` con respaldo PNG), **6 presentaciones estudiantiles en holograma con teletransporte** (`assets/videos/alpha/target_*_alpha.mp4`), scripts locales (`js/vendor/`), portada Open Graph (`assets/og-cover.jpg`) y `manifest.webmanifest`.
+> **Estado:** **Lista para usar (v2.11).** Incluye la animación IA de fotos en 3 estilos (**Mural Cruceño**, **Leyenda Mágica** y **Holograma 3D**) con **Gemini Nano Banana 2.1** detrás de un **Cloudflare Worker proxy** protegido (origen obligatorio, límite de 6 animaciones por IP cada 10 minutos y tope diario global, ambos configurables), **aviso de privacidad antes del primer envío de una foto** y página [`privacidad.html`](privacidad.html). Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales en relieve 2.5D** cargados en **WebP transparente** (`assets/personajes_webp/*.webp` con respaldo PNG), **6 presentaciones estudiantiles en holograma con teletransporte** (`assets/videos/alpha/target_*_alpha.mp4`), scripts locales (`js/vendor/`), portada Open Graph (`assets/og-cover.jpg`) y `manifest.webmanifest`.
 
 ---
 
-## Características Principales (v2.10)
+## Características Principales (v2.11)
 
 - **Personajes Reales del Mural que Cobran Vida (`ar-character-3d`, Relieve 2.5D):**
   - **En el Mural:** Al enfocar cualquiera de las 8 zonas compiladas, el recorte PNG real pintado por los estudiantes (**El Carretón**, **La Viudita**, **El Jichi**, **El Duende**, **El Guajojó**, **Angelito Chiquitano**, **Tajibo Amarillo** o **Flor de Patujú**) emerge frente a la pintura con curvatura escultórica 2.5D, sombra sobre la pared, deformación orgánica, chispas y placa artesanal.

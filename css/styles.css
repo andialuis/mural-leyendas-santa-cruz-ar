@@ -1253,6 +1253,13 @@ canvas.a-canvas {
 .btn-secondary { background: #2563eb; color: #fff; }
 .btn-ghost { background: rgba(255, 255, 255, 0.1); color: var(--text-light); }
 
+.consent-modal { z-index: 80; }
+.consent-card p { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--text-muted); }
+.consent-card h2 { margin: 0; font-size: 1.05rem; }
+.consent-card a { color: #67e8f9; }
+.drawer-privacy-link { margin: 12px 0 0; font-size: 0.8rem; }
+.drawer-privacy-link a { color: #67e8f9; }
+
 @media (prefers-reduced-motion: reduce) {
   .scan-line,
   .spinner,

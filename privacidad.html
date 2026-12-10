@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#064e3b" />
+  <title>Privacidad y créditos • Mural AR Leyendas de Santa Cruz</title>
+  <meta name="description" content="Qué datos usa el Mural AR del Colegio Británico, cómo se tratan las fotos y quiénes crearon la obra." />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #064e3b 0%, #020617 70%);
+      color: #f8fafc;
+      line-height: 1.6;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 18px 56px; }
+    a { color: #67e8f9; }
+    h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+    h2 { font-size: 1.08rem; margin: 28px 0 6px; color: #fde68a; }
+    p, li { color: #e2e8f0; font-size: 0.96rem; }
+    .back { display: inline-block; margin-bottom: 8px; font-weight: 600; }
+    .box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+    th { color: #a7f3d0; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="./index.html">&larr; Volver al Mural AR</a>
+    <h1>Privacidad y créditos</h1>
+    <p>Mural AR Leyendas de Santa Cruz es un proyecto escolar del <strong>Colegio Británico</strong> (Santa Cruz de la Sierra, Bolivia). Esta página explica, en pocas palabras, qué hace la aplicación con tus datos.</p>
+
+    <h2>Qué se queda en tu teléfono</h2>
+    <ul>
+      <li>La imagen de tu <strong>cámara</strong> se procesa solo en tu dispositivo para reconocer el mural. No se envía a ningún servidor.</li>
+      <li>Las <strong>fotos</strong> que tomas se crean en tu dispositivo. Solo salen de él si tú las descargas o las compartes.</li>
+      <li>Se guardan en tu navegador dos datos pequeños: el número de visitas que viste y, si lo aceptas, que ya leíste el aviso de animación con IA.</li>
+    </ul>
+
+    <h2>Qué se envía fuera de tu teléfono</h2>
+    <table>
+      <thead><tr><th>Cuándo</th><th>Qué se envía</th><th>A quién</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Al abrir la app</td>
+          <td>Una petición de visita al contador (sin foto ni nombre).</td>
+          <td>Servicio de contador Abacus. Como en cualquier sitio web, ese servicio recibe tu dirección IP.</td>
+        </tr>
+        <tr>
+          <td>Solo si pulsas <strong>Mural Cruceño</strong>, <strong>Leyenda Mágica</strong> u <strong>Holograma 3D</strong></td>
+          <td>La foto que tomaste, reducida de tamaño, y el título de la obra.</td>
+          <td>Un servidor intermedio de Cloudflare, que la reenvía a la API de Google Gemini para generar la imagen. La aplicación pide a Google que no guarde la interacción; el tratamiento por Google se rige por sus propios términos.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="box">
+      <p>El servidor intermedio no guarda tu foto. Solo registra el estilo elegido, si funcionó o falló, y un contador para limitar abusos (por dirección IP, durante unos minutos).</p>
+    </div>
+
+    <h2>Recomendación para menores</h2>
+    <p>Si eres menor de edad, usa la opción de animar fotos con el permiso de tu madre, padre o tutor. Si prefieres no enviar tu foto, no pulses ninguno de los tres botones de animación: el resto de la aplicación funciona igual.</p>
+
+    <h2>Créditos</h2>
+    <ul>
+      <li><strong>Mural:</strong> pintado por estudiantes del Colegio Británico con historias y leyendas de Santa Cruz.</li>
+      <li><strong>Realidad aumentada:</strong> A-Frame, MindAR y Three.js (software libre).</li>
+      <li><strong>Animaciones de fotos:</strong> Google Gemini, a través de Cloudflare Workers.</li>
+    </ul>
+
+    <h2>Retirar una imagen</h2>
+    <p>Si apareces en una foto o video del mural y quieres que se retire, o si eres madre, padre o tutor de un estudiante, comunícate con el Colegio Británico y se retirará de la aplicación.</p>
+  </main>
+</body>
+</html>

@@ -585,6 +585,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const shareBtn = document.getElementById("share-btn");
   const retakeBtn = document.getElementById("retake-btn");
   const closePreviewBtn = document.getElementById("close-preview-btn");
+  const aiConsentModal = document.getElementById("ai-consent-modal");
+  const aiConsentAccept = document.getElementById("ai-consent-accept");
+  const aiConsentCancel = document.getElementById("ai-consent-cancel");
 
   const catalog = Array.isArray(window.MURAL_LEYENDAS) ? window.MURAL_LEYENDAS : [];
 
@@ -1822,6 +1825,45 @@ document.addEventListener("DOMContentLoaded", () => {
     downloadBtn.textContent = activeAnimationStyle ? "Descargar Animación" : "Descargar Foto";
   }
 
+  function hasAiConsent() {
+    try {
+      return localStorage.getItem("mural_ai_consent") === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function askAiConsent() {
+    if (hasAiConsent()) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const finish = (ok) => {
+        aiConsentModal.classList.add("hidden");
+        aiConsentAccept.removeEventListener("click", onAccept);
+        aiConsentCancel.removeEventListener("click", onCancel);
+        aiConsentModal.removeEventListener("keydown", onKey);
+        if (ok) {
+          try {
+            localStorage.setItem("mural_ai_consent", "1");
+          } catch (_) {}
+        }
+        resolve(ok);
+      };
+      const onAccept = () => finish(true);
+      const onCancel = () => finish(false);
+      const onKey = (e) => {
+        // Evita que los atajos globales (Escape/Tab) actúen sobre el modal de fondo
+        e.stopPropagation();
+        if (e.key === "Escape") finish(false);
+        else trapFocusInDialog(e, aiConsentModal);
+      };
+      aiConsentAccept.addEventListener("click", onAccept);
+      aiConsentCancel.addEventListener("click", onCancel);
+      aiConsentModal.addEventListener("keydown", onKey);
+      aiConsentModal.classList.remove("hidden");
+      requestAnimationFrame(() => aiConsentAccept.focus());
+    });
+  }
+
   async function activateAnimatedStyle(styleId) {
     if (!rawBaseCanvas || !window.MURAL_PHOTO_ANIMATOR || isGeneratingAnimation) return;
     if (activeAnimationStyle === styleId && activeAnimSession) return;
@@ -1829,6 +1871,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const animator = window.MURAL_PHOTO_ANIMATOR;
     const styleInfo = animator.STYLES[styleId];
     if (!styleInfo) return;
+
+    if (!styledImageCache.has(styleId)) {
+      isGeneratingAnimation = true;
+      const accepted = await askAiConsent();
+      isGeneratingAnimation = false;
+      if (!accepted) {
+        showToast("Tu foto no se envió");
+        return;
+      }
+      if (!rawBaseCanvas || previewModal.classList.contains("hidden")) return;
+    }
 
     isGeneratingAnimation = true;
     stopActiveAnimation(true);

@@ -5,6 +5,43 @@
  */
 
 if (typeof AFRAME !== "undefined") {
+  function isHierarchyVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  function safeRoundRect(ctx, x, y, w, h, r) {
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, w, h, r);
+      return;
+    }
+    const radius = Math.min(r, w * 0.5, h * 0.5);
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  const sharedVideoTextures = new WeakMap();
+  function getSharedVideoTexture(videoEl) {
+    if (videoEl && sharedVideoTextures.has(videoEl)) {
+      return sharedVideoTextures.get(videoEl);
+    }
+    const tex = new THREE.VideoTexture(videoEl);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (videoEl) sharedVideoTextures.set(videoEl, tex);
+    return tex;
+  }
+
   // 1. Shader opcional Chroma Key para videos MP4 con fondo verde sólido
   if (!AFRAME.shaders.chromakey) {
     AFRAME.registerShader("chromakey", {
@@ -61,11 +98,7 @@ if (typeof AFRAME !== "undefined") {
             : data.src && data.src.tagName === "VIDEO"
               ? data.src
               : document.getElementById("mural-video");
-        const texture = new THREE.VideoTexture(videoEl);
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-        texture.colorSpace = THREE.SRGBColorSpace;
+        const texture = getSharedVideoTexture(videoEl);
         this.material = new THREE.ShaderMaterial({
           transparent: true,
           depthWrite: false,
@@ -133,6 +166,12 @@ if (typeof AFRAME !== "undefined") {
           this.material.uniforms.uTime.value = (time || 0) * 0.001;
         }
       },
+      remove: function () {
+        if (this.material) {
+          this.material.dispose();
+          this.material = null;
+        }
+      },
     });
   }
 
@@ -193,7 +232,7 @@ if (typeof AFRAME !== "undefined") {
         this.el.setObject3D("mesh", this.points);
       },
       tick: function (time, timeDelta) {
-        if (!this.points || !timeDelta) return;
+        if (!this.points || !timeDelta || !isHierarchyVisible(this.el.object3D)) return;
         const dt = Math.min(timeDelta / 1000, 0.05);
         const pos = this.points.geometry.attributes.position;
         for (let i = 0; i < this.data.count; i++) {
@@ -229,7 +268,7 @@ if (typeof AFRAME !== "undefined") {
         bgGrad.addColorStop(1, "rgba(42, 22, 12, 0.94)");
         ctx.fillStyle = bgGrad;
         ctx.beginPath();
-        ctx.roundRect(10, 10, 1004, 228, 40);
+        safeRoundRect(ctx, 10, 10, 1004, 228, 40);
         ctx.fill();
 
         // Doble ribete artesanal (terracota + dorado)
@@ -240,7 +279,7 @@ if (typeof AFRAME !== "undefined") {
         ctx.strokeStyle = "#fbbf24";
         ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.roundRect(22, 22, 980, 204, 30);
+        safeRoundRect(ctx, 22, 22, 980, 204, 30);
         ctx.stroke();
 
         // Detalle lateral bandera cruceña (verde - blanco - verde)
@@ -256,7 +295,7 @@ if (typeof AFRAME !== "undefined") {
         // Insignia superior dorada con textura cálida
         ctx.fillStyle = "#fbbf24";
         ctx.beginPath();
-        ctx.roundRect(76, 38, 370, 46, 23);
+        safeRoundRect(ctx, 76, 38, 370, 46, 23);
         ctx.fill();
 
         ctx.fillStyle = "#451a03";
@@ -862,6 +901,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function attachTargetListeners(el, idx) {
     el.addEventListener("targetFound", async () => {
+      if (companionActive) setCompanionActive(false);
       activeTargetIndex = idx;
       isTargetVisible = true;
       const info = getLegendByTarget(idx);
@@ -896,6 +936,7 @@ document.addEventListener("DOMContentLoaded", () => {
     el.addEventListener("targetLost", () => {
       if (activeTargetIndex !== idx) return;
       isTargetVisible = false;
+      ensureStudentSpotlight(el, false);
       syncScanningVisibility();
       if (!companionActive) {
         trackingDot.classList.remove("found");
@@ -1428,7 +1469,7 @@ document.addEventListener("DOMContentLoaded", () => {
     cardGrad.addColorStop(1, "rgba(66, 32, 12, 0.94)");
     ctx.fillStyle = cardGrad;
     ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, Math.round(cardH * 0.22));
+    safeRoundRect(ctx, cardX, cardY, cardW, cardH, Math.round(cardH * 0.22));
     ctx.fill();
     ctx.restore();
 
@@ -1437,14 +1478,14 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.strokeStyle = "#fbbf24";
     ctx.lineWidth = Math.max(2, outW * 0.003);
     ctx.beginPath();
-    ctx.roundRect(cardX, cardY, cardW, cardH, Math.round(cardH * 0.22));
+    safeRoundRect(ctx, cardX, cardY, cardW, cardH, Math.round(cardH * 0.22));
     ctx.stroke();
 
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = "rgba(254, 243, 199, 0.45)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(cardX + 5, cardY + 5, cardW - 10, cardH - 10, Math.round(cardH * 0.18));
+    safeRoundRect(ctx, cardX + 5, cardY + 5, cardW - 10, cardH - 10, Math.round(cardH * 0.18));
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
@@ -1604,10 +1645,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function closePreview() {
     previewModal.classList.add("hidden");
+    rawBaseCanvas = null;
   }
 
   retakeBtn.addEventListener("click", closePreview);
   closePreviewBtn.addEventListener("click", closePreview);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!previewModal.classList.contains("hidden")) closePreview();
+    if (!storyDrawer.classList.contains("hidden")) closeStoryDrawer();
+  });
 
   buildFilteredTabs("Todas");
   updateSoundUI();

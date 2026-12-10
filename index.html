@@ -14,6 +14,8 @@
   />
 
   <!-- A-Frame >= 1.4.2 y MindAR >= 1.2.5 (100% Gratuito y Open Source) -->
+  <link rel="preconnect" href="https://aframe.io" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <script src="./js/leyendas-data.js"></script>
@@ -263,7 +265,8 @@
       <video
         id="mural-video"
         src="./assets/videos/alpha/target_0_alpha.mp4"
-        preload="auto"
+        data-active-target="0"
+        preload="metadata"
         loop
         muted
         playsinline

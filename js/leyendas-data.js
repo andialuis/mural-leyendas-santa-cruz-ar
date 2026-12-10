@@ -114,7 +114,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Es un símbolo de fe, protección, artesanía viva y sincretismo cultural entre el arte barroco europeo y la sensibilidad indígena chiquitana.",
     historia:
-      "Proviene de las Misiones Jesuíticas de Chiquitos (siglos XVII y XVIII), cuyos templos fueron declarados Patrimonio Cultural de la Humanidad por la UNESCO. Los maestros talladores indígenas crearon ángeles con rostro de niño mestizo y alas policromadas vibrantes en madera tallada.",
+      "Proviene de las Misiones Jesuíticas de Chiquitos (siglos XVII y XVIII), cuyos seis conjuntos misionales vivos (San Xavier, Concepción, Santa Ana, San Miguel, San Rafael y San José) fueron declarados Patrimonio Cultural de la Humanidad por la UNESCO en 1990. Los maestros talladores indígenas crearon ángeles con rostro de niño mestizo, instrumentos musicales barrocos y alas policromadas en madera tallada.",
     narracion:
       "El Angelito Chiquitano, presentado por Sara Aranda, Benjamín Suárez y Teo Saucedo. Es una artesanía típica de Bolivia que representa a un ángel con cara de niño y alas de colores, símbolo de fe, protección y tradición cultural."
   },
@@ -133,7 +133,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Representa la biodiversidad, la renovación estacional del paisaje urbano cruceño y la riqueza natural de las tierras bajas.",
     historia:
-      "El tajibo amarillo (Handroanthus chrysanthus) es uno de los árboles más queridos de Santa Cruz y la Chiquitania. Durante la estación seca pierde sus hojas y florece de manera explosiva, alfombrando las avenidas y aceras con pétalos de oro.",
+      "El tajibo amarillo (Handroanthus chrysanthus / H. ochraceus, familia Bignoniaceae) es uno de los árboles más emblemáticos de Santa Cruz y la Chiquitania. Entre fines de invierno y primavera (agosto–septiembre, en el mes cívico cruceño), pierde sus hojas y florece de manera explosiva, alfombrando las avenidas y aceras con pétalos de oro.",
     narracion:
       "El Tajibo Amarillo, pintado por Diana Salinas. Este árbol emblemático representa la biodiversidad y la riqueza cultural y natural que distingue a Santa Cruz."
   },
@@ -152,7 +152,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Sintetiza el valor cardinal de la sociedad cruceña: la amabilidad, el trato fraterno y la acogida generosa a quienes llegan desde cualquier lugar.",
     historia:
-      "La célebre frase «Es ley del cruceño la hospitalidad» proviene del poema «Desde mi Umbral» del poeta cruceño Rómulo Gómez Vaca. Con el paso del tiempo se convirtió en el lema más representativo de la identidad y apertura de Santa Cruz.",
+      "Los célebres versos «Entra con franqueza, que un placer nos das; / es ley del cruceño la hospitalidad» pertenecen al poema «Desde mi umbral» del poeta y abogado cruceño Rómulo Gómez Vaca (1902–1931). Con el tiempo, esta estrofa se convirtió en el lema cardinal de la identidad abierta y fraterna de Santa Cruz.",
     narracion:
       "La Ley del Cruceño es la Hospitalidad, presentada por Sara Álvarez y Samantha Torres. Significa que en Santa Cruz es fundamental ser amables y hacer sentir bienvenidos a quienes llegan."
   },
@@ -170,7 +170,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Simboliza la constancia, la paciencia en el amor y la memoria histórica del centro antiguo de Santa Cruz.",
     historia:
-      "Inmortalizada por Hernando Sanabria Fernández, relata que en el siglo XVIII (esquina Republiquetas y René Moreno) un joven humilde esperaba cada día a su amada junto a un grueso poste esquinero de madera de cuchi llamado «mojón». La madre de la joven exclamaba furiosa «¡Ya está ahí ese mojón con cara!», mientras el enamorado talló con cuchillo un rostro en el tronco antes de huir con ella.",
+      "Recogida en «Tradiciones, leyendas y casos de Santa Cruz de la Sierra» de Hernando Sanabria Fernández, relata que a mediados del siglo XVIII (esquina Republiquetas y René Moreno) un joven humilde esperaba cada día a su amada junto a un poste esquinero de cuchi llamado «mojón». Fastidiada, la madre exclamaba «¡Ya está ahí ese mojón con cara!», mientras el enamorado talló con su machete («trasao») un rostro en el tronco antes de huir con ella. El madero original permaneció en la esquina hasta 1947, antes de reponerse la réplica patrimonial.",
     narracion:
       "El Mojón con Cara. Leyenda romántica de la Santa Cruz colonial sobre un joven enamorado que esperaba a su amada junto a un poste de madera de cuchi donde talló un rostro humano."
   },
@@ -188,7 +188,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Es Flor Nacional de Bolivia y emblema de la Amazonía y tierras bajas; simboliza la unidad nacional (rojo, amarillo y verde) y la defensa de la selva.",
     historia:
-      "Cuenta la tradición amazónica que una niña llamada Patujú se extravió en el monte y sobrevivió bebiendo el agua fresca acumulada en las hojas selváticas. Exhausta, se recostó en el follaje y la Madre Naturaleza la transformó en la vibrante flor tricolor (Heliconia rostrata) para acompañar eternamente a los caminantes.",
+      "Cuenta la tradición amazónica que una niña llamada Patujú se extravió en el monte y sobrevivió bebiendo el agua fresca acumulada en las hojas selváticas; al recostarse exhausta, la Madre Naturaleza la transformó en la flor tricolor (Heliconia rostrata). Fue declarada Flor Nacional de Bolivia mediante Decreto Supremo N.º 22482 del 27 de abril de 1990 (junto a la Kantuta) y consagrada Símbolo del Estado en la Constitución de 2009.",
     narracion:
       "La Flor del Patujú. Flor nacional de Bolivia que une el rojo, amarillo y verde en su forma natural y evoca la leyenda amazónica de la niña convertida en símbolo de la selva."
   },
@@ -242,7 +242,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Homenajea la valentía libertaria, el ingenio popular y la «guerra musical» con guitarra y coplas durante la Independencia de Santa Cruz.",
     historia:
-      "Obra original del escultor David Paz Ramos (1975) ubicada en el Primer Anillo. Retrata a José Manuel Baca («Cañoto», 1790–1854), poeta, músico y guerrillero patriota que combatía a las tropas realistas con fusil en la espalda y guitarra en mano, componiendo versos satíricos por la libertad.",
+      "Obra del escultor cruceño David Paz Ramos, inaugurada el 24 de septiembre de 1975 en el Sesquicentenario de la República de Bolivia (Primer Anillo, intersección de las avenidas Landívar y Cañoto). Retrata a José Manuel Baca («Cañoto», 1790–1854), poeta, músico y guerrillero patriota que combatía a las tropas realistas con fusil y guitarra en mano.",
     narracion:
       "Monumento a Cañoto. Rinde tributo al héroe, guerrillero y trovador cruceño José Manuel Baca, quien luchó por la independencia con su fusil y su guitarra."
   },
@@ -256,11 +256,11 @@ window.MURAL_LEYENDAS = [
     grupo: "Monumentos",
     categoria: "Monumento Histórico",
     autores: "Benjamín Suárez y Sara Aranda",
-    personajes: "Cacique Guerrero Guaraní-Chiriguano",
+    personajes: "Cacique Guerrero Guaraní (Ava Guaraní)",
     queRepresenta:
-      "Simboliza la indomable bravura, dignidad y resistencia histórica del pueblo guaraní frente al Imperio Incaico y la colonización.",
+      "Simboliza la indomable bravura, dignidad y resistencia histórica del pueblo guaraní (históricamente llamado con el exónimo «chiriguano») frente al Imperio Incaico y la colonización.",
     historia:
-      "Escultura monumental creada por David Paz Ramos en 1976, situada en la rotonda del Segundo Anillo y Av. Grigotá. Muestra al cacique de pie en actitud vigía y defensiva, portando arco largo, flecha y pectoral circular.",
+      "Escultura monumental creada por David Paz Ramos e inaugurada el 24 de septiembre de 1976 en la rotonda del Segundo Anillo (Av. Grigotá y Doble Vía a La Guardia). Muestra al cacique de pie en actitud vigía y defensiva, portando arco largo, flecha y pectoral circular.",
     narracion:
       "Monumento al Chiriguano. Escultura emblemática de Santa Cruz que exalta el coraje y la resistencia histórica del pueblo guaraní."
   },
@@ -278,7 +278,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Rinde tributo a la fortaleza, ternura y protección incondicional de las madres de los pueblos indígenas de las tierras bajas orientales.",
     historia:
-      "Inaugurada el 24 de septiembre de 1978 por David Paz Ramos en el Segundo Anillo y Av. El Trompillo. El escultor se inspiró en una escena real que presenció en la Plaza 24 de Septiembre, cuando un niño ayoreo asustado corrió a refugiarse en el abrazo protector de su madre.",
+      "Inaugurada el 24 de septiembre de 1978 por David Paz Ramos en el Segundo Anillo (intersección de las avenidas Argentina, El Trompillo y La Barranca). El escultor se inspiró en una escena real presenciada en las inmediaciones de la Plaza 24 de Septiembre, cuando el ruido de su motocicleta asustó a un niño ayoreo que corrió a refugiarse en los brazos protectores de su madre.",
     narracion:
       "Monumento a la Madre India, obra de David Paz Ramos. Representa la ternura, la firmeza y el instinto protector de la mujer indígena oriental."
   },
@@ -314,7 +314,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Representa el respeto alegre a los ancianos, la sátira festiva y la continuidad de las danzas rituales y el Cabildo Indigenal chiquitano.",
     historia:
-      "Durante las fiestas patronales de San José, Santiago, San Ignacio y Concepción, los danzantes llamados «Abuelos» salen a las calles con máscaras talladas en madera pintadas en blanco, rojo y negro y cascabeles de semillas (panchorries) en los tobillos, bailando al compás de la chovena.",
+      "Durante las fiestas patronales de San José, Santiago, San Ignacio y Concepción, los danzantes llamados «Abuelos» salen con máscaras de madera tallada (en parte sátira festiva de los rasgos colonizadores) y cascabeles de semillas huecas en los tobillos llamados panchorries o paichachíes, marcando el ritmo de la chovena.",
     narracion:
       "Las Máscaras de los Abuelos Chiquitanos. Símbolo festivo del folclore misional de Chiquitos, llenas de picardía, música y respeto hacia los mayores."
   },
@@ -348,9 +348,9 @@ window.MURAL_LEYENDAS = [
     autores: "Estudiantes del Colegio Británico",
     personajes: "Cruz Potenzada Roja de Santa Cruz",
     queRepresenta:
-      "Emblema heráldico central del Escudo de Armas cruceño; sus brazos rematados en T representan los cuatro puntos cardinales y la historia fundacional.",
+      "Emblema heráldico central del Escudo de Armas cruceño otorgado en 1636; sus brazos potenzados en T simbolizan los cuatro puntos cardinales y la historia fundacional.",
     historia:
-      "Presente desde el escudo histórico de la ciudad, la Cruz Potenzada da nombre a la máxima condecoración departamental de Santa Cruz (Orden Dr. Andrés Ibáñez en el Grado de Cruz Potenzada).",
+      "Concedida por el rey Felipe IV mediante Cédula Real del 7 de noviembre de 1636 junto al título de «Muy Noble y Muy Leal», la Cruz Potenzada roja divide el Escudo de Santa Cruz en cuatro cuarteles (palmeras de totaí, cruces entrelazadas, toborochi, león rampante y castillo). También da nombre a la máxima condecoración departamental (Orden Dr. Andrés Ibáñez en el Grado de Cruz Potenzada).",
     narracion:
       "La Cruz Potenzada. Símbolo heráldico rojo presente en el Escudo de Armas y máxima insignia cívica del departamento de Santa Cruz."
   },
@@ -368,7 +368,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Representa la acogida con brazos abiertos, la fe cristiana y el punto de encuentro histórico de los grandes cabildos ciudadanos cruceños.",
     historia:
-      "Esculpido en bronce por el artista boliviano Emiliano Luján e inaugurado en 1961 en la rotonda de la Av. Monseñor Rivero y Segundo Anillo con motivo del IV Congreso Eucarístico Nacional. Fue declarado Patrimonio Cultural Religioso de Bolivia en 2013.",
+      "Esculpido en bronce por el artista cochabambino Emiliano Luján Sandoval e inaugurado el 15 de agosto de 1961 en la rotonda del Segundo Anillo y Av. Monseñor Rivero con motivo del IV Congreso Eucarístico Nacional y el IV Centenario de fundación de la ciudad. Fue declarado Patrimonio Cultural Religioso de Bolivia en 2013.",
     narracion:
       "Monumento al Cristo Redentor. Ícono de fe, paz y encuentro ciudadano declarado Patrimonio Cultural Religioso de Bolivia."
   },
@@ -386,7 +386,7 @@ window.MURAL_LEYENDAS = [
     queRepresenta:
       "Representa la historia, la fe y la identidad arquitectónica del corazón histórico cruceño en la Plaza 24 de Septiembre.",
     historia:
-      "Proyectada en ladrillo visto por el arquitecto francés Philippe Bertrés a mediados del siglo XIX y consagrada a inicios del XX bajo el impulso de Monseñor Santistevan, resguarda el Museo de Arte Sacro y valiosa platería de las misiones jesuíticas.",
+      "Proyectada en ladrillo visto por el arquitecto francés Philippe Bertrés en 1839 (obras iniciadas el 2 de julio de ese año) y concluida tras largas pausas por el impulso de Monseñor José Belisario Santistevan desde 1904 junto al arquitecto León Mousnier, siendo consagrada oficialmente el 18 de agosto de 1915. Resguarda el Museo de Arte Sacro y platería misional.",
     narracion:
       "Catedral Basílica Menor de San Lorenzo, pintada por Lucía Cárdenas. Significa la historia, la fe y la identidad cultural frente a la Plaza 24 de Septiembre."
   }

@@ -20,7 +20,7 @@
     { id: "guajojo", label: "El Guajojó", file: "06_guajojo.png", targetIndex: 4, accent: "#38bdf8", style: "wing" },
     { id: "angelito", label: "Angelito Chiquitano", file: "11_angelito.png", targetIndex: 5, accent: "#fde047", style: "wing" },
     { id: "tajibo", label: "Tajibo Amarillo", file: "16_tajibo.png", targetIndex: 6, accent: "#facc15", style: "sway" },
-    { id: "patuju", label: "Patujú y Saó", file: "10_patuju.png", targetIndex: 7, accent: "#10b981", style: "sway" },
+    { id: "patuju", label: "Flor de Patujú", file: "10_patuju.png", targetIndex: 7, accent: "#10b981", style: "sway" },
     { id: "abuelo", label: "Abuelo Chiquitano", file: "12_abuelo.png", targetIndex: null, accent: "#ef4444", style: "dance" },
     { id: "bohemio", label: "El Bohemio", file: "03_bohemio.png", targetIndex: null, accent: "#f43f5e", style: "mischief" },
     { id: "mojon", label: "Mojón con Cara", file: "07_mojon.png", targetIndex: null, accent: "#34d399", style: "pulse" },
@@ -405,16 +405,35 @@
     };
   }
 
+  function isHierarchyVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
   function disposeGroup(group, instance) {
     if (instance && typeof instance.dispose === "function") {
       instance.dispose();
     }
     if (!group) return;
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
     group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => m.dispose());
+        mats.forEach((m) => {
+          if (m && !disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose();
+          }
+        });
       }
     });
   }
@@ -453,6 +472,7 @@
       },
       tick: function (time, delta) {
         if (!this.instance || !this.instance.animate) return;
+        if (!isHierarchyVisible(this.el.object3D)) return;
         const dt = Math.min((delta || 16) / 1000, 0.05);
         this.elapsed += dt;
         this.instance.animate(this.elapsed, dt);

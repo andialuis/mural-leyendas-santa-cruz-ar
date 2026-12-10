@@ -20,7 +20,7 @@
   <meta name="twitter:title" content="Mural AR • Leyendas de Santa Cruz | Colegio Británico" />
   <meta name="twitter:description" content="Experiencia WebAR gratuita sobre las 21 obras del mural del Colegio Británico." />
   <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-cover.jpg" />
-  <link rel="manifest" href="./manifest.webmanifest?v=2.9" />
+  <link rel="manifest" href="./manifest.webmanifest?v=2.10" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link
     rel="icon"
@@ -31,10 +31,11 @@
   <!-- A-Frame 1.5.0 y MindAR 1.2.5 alojados localmente (100% Gratuito y Open Source) -->
   <script src="./js/vendor/aframe.min.js?v=1.5.0"></script>
   <script src="./js/vendor/mindar-image-aframe.prod.js?v=1.2.5"></script>
-  <script src="./js/leyendas-data.js?v=2.9"></script>
-  <script src="./js/ar-characters-3d.js?v=2.9"></script>
+  <script src="./js/leyendas-data.js?v=2.10"></script>
+  <script src="./js/ar-characters-3d.js?v=2.10"></script>
+  <script src="./js/photo-animator.js?v=2.10"></script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=2.9" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.10" />
 </head>
 <body>
   <main id="ar-main">
@@ -265,12 +266,38 @@
 
       <div class="preview-image-wrap">
         <img id="captured-preview" alt="Fotografía combinada de cámara real y capa de Realidad Aumentada" />
+        <canvas id="animated-preview-canvas" class="hidden" aria-label="Previsualización animada generada con inteligencia artificial"></canvas>
+        <div id="animate-loading-badge" class="animate-loading-badge hidden" aria-live="polite">
+          <span class="mini-spinner" aria-hidden="true"></span>
+          <span id="animate-loading-text">Creando imagen animada con IA...</span>
+        </div>
       </div>
 
       <label class="frame-toggle">
         <input type="checkbox" id="frame-toggle-checkbox" checked />
         <span>Marco artesanal del Oriente Boliviano</span>
       </label>
+
+      <div class="animate-studio" aria-label="Convertir foto en imagen animada con IA">
+        <div class="animate-studio-head">
+          <span class="animate-studio-title">Animar foto (3 tipos con IA Gemini)</span>
+          <button id="reset-static-btn" class="animate-reset-btn hidden" type="button">Ver foto original</button>
+        </div>
+        <div class="animate-style-grid">
+          <button class="animate-style-btn" data-style="mural" type="button" aria-pressed="false">
+            <span class="style-emoji" aria-hidden="true">🎨</span>
+            <strong>Mural Cruceño</strong>
+          </button>
+          <button class="animate-style-btn" data-style="leyenda" type="button" aria-pressed="false">
+            <span class="style-emoji" aria-hidden="true">✨</span>
+            <strong>Leyenda Mágica</strong>
+          </button>
+          <button class="animate-style-btn" data-style="holograma" type="button" aria-pressed="false">
+            <span class="style-emoji" aria-hidden="true">💠</span>
+            <strong>Holograma 3D</strong>
+          </button>
+        </div>
+      </div>
 
       <div class="preview-actions">
         <button id="download-btn" class="btn btn-primary" type="button">Descargar Foto</button>
@@ -400,6 +427,6 @@
   </a-scene>
   </main>
 
-  <script src="./js/app.js?v=2.9"></script>
+  <script src="./js/app.js?v=2.10"></script>
 </body>
 </html>

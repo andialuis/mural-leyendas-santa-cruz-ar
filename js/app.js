@@ -572,9 +572,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const drawerAuthors = document.getElementById("drawer-authors");
   const drawerCharacters = document.getElementById("drawer-characters");
 
-  // Modal Previsualización
+  // Modal Previsualización y Animador IA
   const previewModal = document.getElementById("preview-modal");
   const capturedPreview = document.getElementById("captured-preview");
+  const animatedPreviewCanvas = document.getElementById("animated-preview-canvas");
+  const animateLoadingBadge = document.getElementById("animate-loading-badge");
+  const animateLoadingText = document.getElementById("animate-loading-text");
+  const resetStaticBtn = document.getElementById("reset-static-btn");
+  const animateStyleButtons = Array.from(document.querySelectorAll(".animate-style-btn"));
   const frameToggleCheckbox = document.getElementById("frame-toggle-checkbox");
   const downloadBtn = document.getElementById("download-btn");
   const shareBtn = document.getElementById("share-btn");
@@ -606,6 +611,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastDrawerTrigger = null;
   let lastPreviewTrigger = null;
   let pausedByVisibility = false;
+  let activeAnimationStyle = null;
+  let activeAnimSession = null;
+  let isGeneratingAnimation = false;
+  const styledImageCache = new Map();
+  const animatedExportCache = new Map();
 
   function getFocusableInDialog(dialogEl) {
     if (!dialogEl) return [];
@@ -1772,8 +1782,147 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
+  function stopActiveAnimation(keepMode = false) {
+    if (activeAnimSession) {
+      activeAnimSession.stop();
+      activeAnimSession = null;
+    }
+    if (!keepMode) {
+      activeAnimationStyle = null;
+      if (animatedPreviewCanvas) animatedPreviewCanvas.classList.add("hidden");
+      if (capturedPreview) capturedPreview.classList.remove("hidden");
+    }
+  }
+
+  function clearAnimationCaches() {
+    animatedExportCache.forEach((entry) => {
+      if (entry && entry.url) URL.revokeObjectURL(entry.url);
+    });
+    animatedExportCache.clear();
+    styledImageCache.clear();
+  }
+
+  function setAnimateLoading(show, text = "Creando imagen animada con IA...") {
+    if (animateLoadingText) animateLoadingText.textContent = text;
+    if (animateLoadingBadge) animateLoadingBadge.classList.toggle("hidden", !show);
+    animateStyleButtons.forEach((btn) => {
+      btn.disabled = !!show;
+    });
+    downloadBtn.disabled = !!show;
+    shareBtn.disabled = !!show;
+  }
+
+  function syncPreviewAnimationUI() {
+    animateStyleButtons.forEach((btn) => {
+      const active = btn.dataset.style === activeAnimationStyle;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    if (resetStaticBtn) resetStaticBtn.classList.toggle("hidden", !activeAnimationStyle);
+    downloadBtn.textContent = activeAnimationStyle ? "Descargar Animación" : "Descargar Foto";
+  }
+
+  async function activateAnimatedStyle(styleId) {
+    if (!rawBaseCanvas || !window.MURAL_PHOTO_ANIMATOR || isGeneratingAnimation) return;
+    if (activeAnimationStyle === styleId && activeAnimSession) return;
+
+    const animator = window.MURAL_PHOTO_ANIMATOR;
+    const styleInfo = animator.STYLES[styleId];
+    if (!styleInfo) return;
+
+    isGeneratingAnimation = true;
+    stopActiveAnimation(true);
+    setAnimateLoading(true, `Creando "${styleInfo.label}" con Gemini...`);
+
+    try {
+      let cached = styledImageCache.get(styleId);
+      if (!cached) {
+        const info = getLegendByTarget(activeTargetIndex);
+        const contextTitle = isTargetVisible
+          ? info.titulo
+          : companionActive && window.MURAL_AR_CHARACTERS
+            ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId)
+            : "";
+        cached = await animator.requestStyledImage(rawBaseCanvas, styleId, contextTitle);
+        styledImageCache.set(styleId, cached);
+      }
+
+      if (!rawBaseCanvas || previewModal.classList.contains("hidden")) return;
+
+      activeAnimationStyle = styleId;
+      if (capturedPreview) capturedPreview.classList.add("hidden");
+      if (animatedPreviewCanvas) animatedPreviewCanvas.classList.remove("hidden");
+
+      activeAnimSession = animator.createAnimatedSession({
+        canvas: animatedPreviewCanvas,
+        sourceCanvas: rawBaseCanvas,
+        styledImage: cached.image,
+        styleId,
+        getDrawFrameFn: () => (frameToggleCheckbox.checked ? drawArtisanalOrienteFrame : null),
+      });
+      activeAnimSession.start();
+      syncPreviewAnimationUI();
+      showToast(`Animación "${styleInfo.label}" lista`);
+    } catch (err) {
+      if (!activeAnimSession) {
+        activeAnimationStyle = null;
+        if (animatedPreviewCanvas) animatedPreviewCanvas.classList.add("hidden");
+        if (capturedPreview) capturedPreview.classList.remove("hidden");
+      }
+      syncPreviewAnimationUI();
+      showToast((err && err.message) || "No se pudo animar la imagen; intenta nuevamente", 3500);
+    } finally {
+      isGeneratingAnimation = false;
+      setAnimateLoading(false);
+    }
+  }
+
+  async function getActiveExportAsset() {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    if (!activeAnimationStyle || !activeAnimSession) {
+      return lastCapturedBlob && lastCapturedUrl
+        ? {
+            blob: lastCapturedBlob,
+            url: lastCapturedUrl,
+            filename: `Mural_Santa_Cruz_AR_${timestamp}.jpg`,
+            mimeType: "image/jpeg",
+            isAnimated: false,
+          }
+        : null;
+    }
+
+    const cacheKey = `${activeAnimationStyle}|${frameToggleCheckbox.checked}`;
+    let cached = animatedExportCache.get(cacheKey);
+    if (!cached) {
+      setAnimateLoading(true, "Preparando video animado...");
+      try {
+        const res = await activeAnimSession.exportBlob();
+        if (!res || !res.blob || !rawBaseCanvas || previewModal.classList.contains("hidden")) return null;
+        const url = URL.createObjectURL(res.blob);
+        cached = { ...res, url };
+        animatedExportCache.set(cacheKey, cached);
+      } finally {
+        setAnimateLoading(false);
+      }
+    }
+
+    return {
+      blob: cached.blob,
+      url: cached.url,
+      filename: `Mural_Santa_Cruz_Animado_${activeAnimationStyle}_${timestamp}.${cached.ext}`,
+      mimeType: cached.mimeType,
+      isAnimated: true,
+    };
+  }
+
   function renderPreviewWithOptionalFrame() {
     if (!rawBaseCanvas) return;
+    if (activeAnimationStyle && activeAnimSession) {
+      // El canvas animado lee frameToggleCheckbox en tiempo real
+      syncPreviewAnimationUI();
+      return;
+    }
+
     const outW = rawBaseCanvas.width;
     const outH = rawBaseCanvas.height;
 
@@ -1805,6 +1954,7 @@ document.addEventListener("DOMContentLoaded", () => {
           navigator.canShare({ files: [testFile] });
 
         shareBtn.classList.toggle("hidden", !canShareFiles);
+        syncPreviewAnimationUI();
         const wasHidden = previewModal.classList.contains("hidden");
         if (wasHidden && document.activeElement instanceof HTMLElement) {
           lastPreviewTrigger = document.activeElement;
@@ -1852,6 +2002,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     drawCover(ctx, arCanvas, arCanvas.width, arCanvas.height, outW, outH, isElementMirrored(arCanvas));
 
+    stopActiveAnimation();
+    clearAnimationCaches();
     rawBaseCanvas = baseCanvas;
     renderPreviewWithOptionalFrame();
   }
@@ -1859,35 +2011,55 @@ document.addEventListener("DOMContentLoaded", () => {
   captureBtn.addEventListener("click", captureARPhoto);
   frameToggleCheckbox.addEventListener("change", renderPreviewWithOptionalFrame);
 
-  downloadBtn.addEventListener("click", () => {
-    if (!lastCapturedUrl) return;
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  animateStyleButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activateAnimatedStyle(btn.dataset.style);
+    });
+  });
+
+  if (resetStaticBtn) {
+    resetStaticBtn.addEventListener("click", () => {
+      stopActiveAnimation();
+      syncPreviewAnimationUI();
+    });
+  }
+
+  downloadBtn.addEventListener("click", async () => {
+    const asset = await getActiveExportAsset();
+    if (!asset || !asset.url) return;
     const link = document.createElement("a");
-    link.href = lastCapturedUrl;
-    link.download = `Mural_Santa_Cruz_AR_${timestamp}.jpg`;
+    link.href = asset.url;
+    link.download = asset.filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    showToast("Foto guardada en tu dispositivo");
+    showToast(asset.isAnimated ? "Animación guardada en tu dispositivo" : "Foto guardada en tu dispositivo");
   });
 
   shareBtn.addEventListener("click", async () => {
-    if (!lastCapturedBlob || typeof navigator.share !== "function") return;
-    const file = new File([lastCapturedBlob], "Mural_Santa_Cruz_AR.jpg", { type: "image/jpeg" });
+    if (typeof navigator.share !== "function") return;
+    const asset = await getActiveExportAsset();
+    if (!asset || !asset.blob) return;
+    const file = new File([asset.blob], asset.filename, { type: asset.mimeType });
     try {
       await navigator.share({
         title: "Mural Leyendas de Santa Cruz AR",
-        text: "¡Mira el mural del Colegio Británico en Realidad Aumentada!",
+        text: asset.isAnimated
+          ? "¡Mira mi recuerdo animado con IA del mural del Colegio Británico!"
+          : "¡Mira el mural del Colegio Británico en Realidad Aumentada!",
         files: [file],
       });
     } catch (err) {
       if (err && err.name !== "AbortError") {
-        showToast("No se pudo compartir; usa Descargar Foto");
+        showToast("No se pudo compartir; usa Descargar");
       }
     }
   });
 
   function closePreview() {
+    stopActiveAnimation();
+    clearAnimationCaches();
+    setAnimateLoading(false);
     previewModal.classList.add("hidden");
     rawBaseCanvas = null;
     if (lastPreviewTrigger && typeof lastPreviewTrigger.focus === "function" && lastPreviewTrigger.isConnected) {

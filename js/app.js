@@ -603,6 +603,40 @@ document.addEventListener("DOMContentLoaded", () => {
   let companionNorm = { nx: 0.34, ny: -0.06 };
   let companionScale = 1.0;
   let companionRotY = -14;
+  let lastDrawerTrigger = null;
+  let lastPreviewTrigger = null;
+  let pausedByVisibility = false;
+
+  function getFocusableInDialog(dialogEl) {
+    if (!dialogEl) return [];
+    return Array.from(
+      dialogEl.querySelectorAll(
+        'button:not([disabled]):not(.hidden), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((node) => {
+      if (node.closest(".hidden")) return false;
+      const r = node.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+  }
+
+  function trapFocusInDialog(e, dialogEl) {
+    if (e.key !== "Tab" || !dialogEl || dialogEl.classList.contains("hidden")) return false;
+    const focusables = getFocusableInDialog(dialogEl);
+    if (!focusables.length) return false;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey) {
+      if (!dialogEl.contains(document.activeElement) || document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (!dialogEl.contains(document.activeElement) || document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+    return true;
+  }
 
   function showToast(msg, duration = 2600) {
     toastEl.textContent = msg;
@@ -686,6 +720,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const camVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
     if (!camVideo) return;
     camVideo.style.zIndex = "0";
+    camVideo.setAttribute("aria-hidden", "true");
     camVideo.classList.toggle("selfie-mirror", isFrontCamera);
   }
 
@@ -731,27 +766,27 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!accessCountEl) return;
     let skipHit = false;
     try {
-      skipHit = sessionStorage.getItem("mural_ar_skip_hit") === "1";
+      const reloadSkip = sessionStorage.getItem("mural_ar_skip_hit") === "1";
       sessionStorage.removeItem("mural_ar_skip_hit");
+      const sessionCounted = sessionStorage.getItem("mural_ar_session_counted") === "1";
+      skipHit = reloadSkip || sessionCounted;
     } catch (_) {}
 
     const action = skipHit ? "get" : "hit";
-    const endpoints = [
-      `https://abacus.jasoncameron.dev/${action}/colegio-britanico-scz/mural-leyendas-ar`,
-      `https://countapi.mileshilliard.com/api/v1/${action}/colegio_britanico_scz_mural_leyendas_ar`,
-    ];
+    const endpoint = `https://abacus.jasoncameron.dev/${action}/colegio-britanico-scz/mural-leyendas-ar`;
 
     let count = null;
-    for (const url of endpoints) {
-      try {
-        const data = await fetchJsonWithTimeout(url, 4000);
-        if (data && typeof data.value === "number" && Number.isFinite(data.value)) {
-          count = data.value;
-          break;
-        }
-      } catch (_) {
-        // Intentar siguiente respaldo
+    try {
+      const data = await fetchJsonWithTimeout(endpoint, 4000);
+      if (data && typeof data.value === "number" && Number.isFinite(data.value)) {
+        count = data.value;
+        try {
+          sessionStorage.setItem("mural_ar_session_counted", "1");
+          localStorage.setItem("mural_ar_local_visits", String(count));
+        } catch (_) {}
       }
+    } catch (_) {
+      // Usar respaldo local sin mezclar contadores de servicios distintos
     }
 
     if (count === null) {
@@ -759,14 +794,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const cached = parseInt(localStorage.getItem("mural_ar_local_visits") || "0", 10);
         const safeCached = Number.isFinite(cached) ? cached : 0;
         count = skipHit ? Math.max(1, safeCached) : safeCached + 1;
+        sessionStorage.setItem("mural_ar_session_counted", "1");
         localStorage.setItem("mural_ar_local_visits", String(count));
       } catch (_) {
         count = 1;
       }
-    } else {
-      try {
-        localStorage.setItem("mural_ar_local_visits", String(count));
-      } catch (_) {}
     }
 
     currentAccessCount = count;
@@ -1391,6 +1423,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function openStoryDrawer(item = null) {
+    if (storyDrawer.classList.contains("hidden") && document.activeElement instanceof HTMLElement) {
+      lastDrawerTrigger = document.activeElement;
+    }
     const chosen = item || (isTargetVisible ? getLegendByTarget(activeTargetIndex) : catalog[0]);
     if (chosen) {
       selectedCatalogItem = chosen;
@@ -1402,10 +1437,17 @@ document.addEventListener("DOMContentLoaded", () => {
       renderDrawerItem(chosen);
     }
     storyDrawer.classList.remove("hidden");
+    requestAnimationFrame(() => {
+      if (closeDrawerBtn) closeDrawerBtn.focus();
+    });
   }
 
   function closeStoryDrawer() {
     storyDrawer.classList.add("hidden");
+    if (lastDrawerTrigger && typeof lastDrawerTrigger.focus === "function" && lastDrawerTrigger.isConnected) {
+      lastDrawerTrigger.focus();
+    }
+    lastDrawerTrigger = null;
   }
 
   catalogBtn.addEventListener("click", () => openStoryDrawer());
@@ -1756,17 +1798,26 @@ document.addEventListener("DOMContentLoaded", () => {
         lastCapturedUrl = URL.createObjectURL(blob);
         capturedPreview.src = lastCapturedUrl;
 
-        const testFile = new File([blob], "mural-ar-santa-cruz.png", { type: "image/png" });
+        const testFile = new File([blob], "mural-ar-santa-cruz.jpg", { type: "image/jpeg" });
         const canShareFiles =
           typeof navigator.share === "function" &&
           typeof navigator.canShare === "function" &&
           navigator.canShare({ files: [testFile] });
 
         shareBtn.classList.toggle("hidden", !canShareFiles);
+        const wasHidden = previewModal.classList.contains("hidden");
+        if (wasHidden && document.activeElement instanceof HTMLElement) {
+          lastPreviewTrigger = document.activeElement;
+        }
         previewModal.classList.remove("hidden");
+        if (wasHidden) {
+          requestAnimationFrame(() => {
+            if (closePreviewBtn) closePreviewBtn.focus();
+          });
+        }
       },
-      "image/png",
-      0.95
+      "image/jpeg",
+      0.92
     );
   }
 
@@ -1813,7 +1864,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     const link = document.createElement("a");
     link.href = lastCapturedUrl;
-    link.download = `Mural_Santa_Cruz_AR_${timestamp}.png`;
+    link.download = `Mural_Santa_Cruz_AR_${timestamp}.jpg`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1822,7 +1873,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   shareBtn.addEventListener("click", async () => {
     if (!lastCapturedBlob || typeof navigator.share !== "function") return;
-    const file = new File([lastCapturedBlob], "Mural_Santa_Cruz_AR.png", { type: "image/png" });
+    const file = new File([lastCapturedBlob], "Mural_Santa_Cruz_AR.jpg", { type: "image/jpeg" });
     try {
       await navigator.share({
         title: "Mural Leyendas de Santa Cruz AR",
@@ -1839,16 +1890,64 @@ document.addEventListener("DOMContentLoaded", () => {
   function closePreview() {
     previewModal.classList.add("hidden");
     rawBaseCanvas = null;
+    if (lastPreviewTrigger && typeof lastPreviewTrigger.focus === "function" && lastPreviewTrigger.isConnected) {
+      lastPreviewTrigger.focus();
+    }
+    lastPreviewTrigger = null;
   }
 
   retakeBtn.addEventListener("click", closePreview);
   closePreviewBtn.addEventListener("click", closePreview);
 
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      if (!previewModal.classList.contains("hidden")) {
+        trapFocusInDialog(e, previewModal);
+        return;
+      }
+      if (!storyDrawer.classList.contains("hidden")) {
+        trapFocusInDialog(e, storyDrawer);
+        return;
+      }
+    }
     if (e.key !== "Escape") return;
     if (!previewModal.classList.contains("hidden")) closePreview();
     if (!storyDrawer.classList.contains("hidden")) closeStoryDrawer();
   });
+
+  function pauseForBackground() {
+    if (pausedByVisibility) return;
+    pausedByVisibility = true;
+    if (!muralVideo.paused) {
+      muralVideo.pause();
+      updatePlayPauseUI();
+    }
+    if (arSystem && arSystem.controller && typeof arSystem.pause === "function") {
+      try {
+        arSystem.pause(false);
+      } catch (_) {}
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      pauseForBackground();
+      return;
+    }
+    if (!pausedByVisibility) return;
+    pausedByVisibility = false;
+    if (arSystem && arSystem.controller && typeof arSystem.unpause === "function" && !isSwitchingCamera) {
+      try {
+        arSystem.unpause();
+      } catch (_) {}
+    }
+    if (wallShowVideo && isTargetVisible) {
+      muralVideo.play().catch(() => {});
+      updatePlayPauseUI();
+    }
+  });
+
+  window.addEventListener("pagehide", pauseForBackground);
 
   buildFilteredTabs("Todas");
   updateSoundUI();

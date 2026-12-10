@@ -2,11 +2,11 @@
 
 Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image Tracking)** 100% gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5**.
 
-> **Estado:** **Lista para usar (v2.8).** Auditada por especialista WebAR, especialista en imagen/video e historiador del Oriente Boliviano. Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales del mural en relieve 2.5D interactivo** (`assets/personajes_png/*.png` + `js/ar-characters-3d.js`), **6 presentaciones estudiantiles en holograma con teletransporte ascendente, recorte RVM ResNet50 sin fondo, audio vocal mejorado (`-14 LUFS`) y alerta táctil para activar sonido** (`assets/videos/alpha/target_*_alpha.mp4` + shader `stacked-alpha` + componente `holo-projector`), Estudio Foto/Selfie con marco artesanal del Oriente boliviano, galería visual de **21 obras** en `assets/galeria/`, museo cultural y contador global de accesos.
+> **Estado:** **Lista para usar (v2.9).** Optimizada tras auditoría técnica y de accesibilidad (WCAG AA). Incluye `assets/targets.mind` compilado con **8 obras reales del mural**, **15 personajes reales del mural en relieve 2.5D interactivo** cargados en **WebP transparente** (`assets/personajes_webp/*.webp` con respaldo PNG), **6 presentaciones estudiantiles en holograma con teletransporte ascendente** (`assets/videos/alpha/target_*_alpha.mp4` + shader `stacked-alpha` + componente `holo-projector`), scripts A-Frame/MindAR alojados localmente (`js/vendor/`), portada Open Graph (`assets/og-cover.jpg`), `manifest.webmanifest`, gestión de foco y zoom accesible, pausa automática en segundo plano y Estudio Foto/Selfie con exportación JPEG liviana y marco artesanal del Oriente boliviano.
 
 ---
 
-## Características Principales (v2.8)
+## Características Principales (v2.9)
 
 - **Personajes Reales del Mural que Cobran Vida (`ar-character-3d`, Relieve 2.5D):**
   - **En el Mural:** Al enfocar cualquiera de las 8 zonas compiladas, el recorte PNG real pintado por los estudiantes (**El Carretón**, **La Viudita**, **El Jichi**, **El Duende**, **El Guajojó**, **Angelito Chiquitano**, **Tajibo Amarillo** o **Flor de Patujú**) emerge frente a la pintura con curvatura escultórica 2.5D, sombra sobre la pared, deformación orgánica, chispas y placa artesanal.
@@ -14,8 +14,8 @@ Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image T
   - **En Modo Foto / Selfie (`#companion-btn` / `#companion-dock`):** Invoca cualquiera de los **15 personajes reales del mural** (incluyendo **Abuelo Chiquitano**, **El Bohemio**, **Mojón con Cara**, **El Toborochi**, **El Chiriguano**, **El Cañoto** y **La Madre India**) junto a ti (autoactivado al pasar a cámara selfie), arrástralo con un dedo, ajusta su tamaño o rótalo para tu foto o selfie.
 - **Marco Artesanal del Oriente Boliviano:** Madera tallada de tajibo/urundel, ribete terracota, guarda tejida chiquitana/guaraní, 4 esquineros con **Cruz Potenzada cruceña**, cinta **Verde-Blanco-Verde** y **Flor de Patujú** en la cartela.
 - **Tarjeta Cultural en Vivo (`#live-info-card`) y Museo de las 21 Obras (`#story-drawer`):** Filtros por categorías (**Todas (21)**, **Leyendas (9)**, **Monumentos (3)**, **Símbolos y Tradición (6)** y **Flora y Fauna (3)**) con fotografía HD y significado simbólico (`¿Qué representa esta imagen?`).
-- **Contador Global de Accesos (`#visit-pill`):** Registra visitas en tiempo real mediante API JSON gratuita (Abacus + respaldo CountAPI + almacenamiento local offline).
-- **Cámara Dual y Fotografía Conmemorativa:** Alternancia real entre cámara trasera y frontal (`selfie-mirror`), render síncrono WebGL para captura fiable en móviles y botón nativo para compartir (`navigator.share`).
+- **Contador Global de Accesos (`#visit-pill`):** Registra una visita por sesión mediante Abacus API JSON gratuita con almacenamiento local offline (sin mezclar servicios ni inflar recargas).
+- **Cámara Dual y Fotografía Conmemorativa:** Alternancia real entre cámara trasera y frontal (`selfie-mirror`), render síncrono WebGL, exportación rápida en JPEG (`0.92`) para compartir por WhatsApp y botón nativo (`navigator.share`).
 - **Modo Museo sin Cámara / Fallback:** Si el usuario deniega el permiso de cámara o abre la web en un entorno sin cámara, la experiencia sigue 100% utilizable desde el catálogo interactivo.
 
 ---

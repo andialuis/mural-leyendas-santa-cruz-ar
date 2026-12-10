@@ -42,12 +42,24 @@ html.a-fullscreen body {
   -webkit-user-select: none;
 }
 
+#ar-main {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: transparent;
+}
+
 /* Video inyectado por MindAR siempre visible debajo del canvas WebGL transparente */
+#ar-main > video,
 body > video {
   z-index: 0 !important;
   pointer-events: none;
 }
 
+#ar-main > video.selfie-mirror,
 body > video.selfie-mirror {
   transform: scaleX(-1);
 }
@@ -59,6 +71,11 @@ a-scene {
   height: 100dvh !important;
   background: transparent !important;
   z-index: 1;
+  touch-action: none;
+}
+
+canvas.a-canvas {
+  touch-action: none;
 }
 
 .a-enter-vr,
@@ -99,6 +116,8 @@ a-scene {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+  min-width: 0;
+  flex: 1;
 }
 
 .visit-pill {
@@ -106,7 +125,8 @@ a-scene {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: rgba(6, 78, 59, 0.72);
   backdrop-filter: blur(10px);
@@ -142,7 +162,7 @@ a-scene {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: 50vw;
+  max-width: 100%;
   padding: 8px 13px;
   border-radius: 999px;
   background: var(--bg-glass);
@@ -181,14 +201,16 @@ a-scene {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
   pointer-events: auto;
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid var(--border-glass);
   background: var(--bg-glass);

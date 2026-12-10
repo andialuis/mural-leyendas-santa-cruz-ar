@@ -11,6 +11,15 @@
   const THREE = AFRAME.THREE;
 
   const PNG_BASE = "./assets/personajes_png/";
+  const WEBP_BASE = "./assets/personajes_webp/";
+  const SUPPORTS_WEBP = (() => {
+    try {
+      const c = document.createElement("canvas");
+      return !!(c.getContext && c.toDataURL("image/webp").indexOf("data:image/webp") === 0);
+    } catch (_) {
+      return false;
+    }
+  })();
 
   const CHARACTER_CATALOG = [
     { id: "duende", label: "El Duende", file: "05_duende.png", targetIndex: 3, accent: "#fbbf24", style: "mischief" },
@@ -45,36 +54,54 @@
   const textureCache = new Map();
 
   function loadMuralCutoutTexture(fileName, onReady) {
-    const url = PNG_BASE + fileName;
-    let entry = textureCache.get(url);
+    const pngUrl = PNG_BASE + fileName;
+    const webpUrl = WEBP_BASE + fileName.replace(/\.png$/i, ".webp");
+    const primaryUrl = SUPPORTS_WEBP ? webpUrl : pngUrl;
+    let entry = textureCache.get(pngUrl);
     if (!entry) {
       entry = { texture: null, loaded: false, width: 1, height: 1, callbacks: [] };
+      const applyLoadedTex = (loadedTex) => {
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.minFilter = THREE.LinearMipmapLinearFilter;
+        loadedTex.magFilter = THREE.LinearFilter;
+        loadedTex.generateMipmaps = true;
+        loadedTex.needsUpdate = true;
+        entry.loaded = true;
+        if (loadedTex.image) {
+          entry.width = loadedTex.image.naturalWidth || loadedTex.image.width || 1;
+          entry.height = loadedTex.image.naturalHeight || loadedTex.image.height || 1;
+        }
+        entry.callbacks.forEach((cb) => cb(entry));
+        entry.callbacks = [];
+      };
       const tex = textureLoader.load(
-        url,
-        (loadedTex) => {
-          loadedTex.colorSpace = THREE.SRGBColorSpace;
-          loadedTex.minFilter = THREE.LinearMipmapLinearFilter;
-          loadedTex.magFilter = THREE.LinearFilter;
-          loadedTex.generateMipmaps = true;
-          loadedTex.needsUpdate = true;
-          entry.loaded = true;
-          if (loadedTex.image) {
-            entry.width = loadedTex.image.naturalWidth || loadedTex.image.width || 1;
-            entry.height = loadedTex.image.naturalHeight || loadedTex.image.height || 1;
-          }
-          entry.callbacks.forEach((cb) => cb(entry));
-          entry.callbacks = [];
-        },
+        primaryUrl,
+        applyLoadedTex,
         undefined,
         () => {
-          entry.loaded = true;
-          entry.callbacks.forEach((cb) => cb(entry));
-          entry.callbacks = [];
+          if (primaryUrl !== pngUrl) {
+            const fbImg = new Image();
+            fbImg.crossOrigin = "anonymous";
+            fbImg.onload = () => {
+              tex.image = fbImg;
+              applyLoadedTex(tex);
+            };
+            fbImg.onerror = () => {
+              entry.loaded = true;
+              entry.callbacks.forEach((cb) => cb(entry));
+              entry.callbacks = [];
+            };
+            fbImg.src = pngUrl;
+          } else {
+            entry.loaded = true;
+            entry.callbacks.forEach((cb) => cb(entry));
+            entry.callbacks = [];
+          }
         }
       );
       tex.colorSpace = THREE.SRGBColorSpace;
       entry.texture = tex;
-      textureCache.set(url, entry);
+      textureCache.set(pngUrl, entry);
     }
 
     if (onReady) {

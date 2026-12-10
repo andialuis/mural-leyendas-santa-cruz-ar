@@ -124,8 +124,24 @@
       <p class="scan-hint">Enfoca una obra del mural para activar la magia AR</p>
     </div>
 
-    <!-- Barra Inferior: Tarjeta Viva de Significado + Botón Disparador -->
+    <!-- Barra Inferior: Alerta de Audio + Tarjeta Viva de Significado + Botón Disparador -->
     <footer class="bottom-bar">
+      <!-- Alerta táctil llamativa cuando el video estudiantil está en silencio -->
+      <button id="sound-alert-btn" class="sound-alert-btn hidden" type="button" aria-label="Activar sonido de los estudiantes">
+        <span class="sound-alert-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </span>
+        <span class="sound-alert-copy">
+          <strong>Audio en silencio</strong>
+          <small>Toca para escuchar a los estudiantes</small>
+        </span>
+        <span class="sound-alert-cta">Activar</span>
+      </button>
+
       <!-- Tarjeta viva contextual al detectar una obra (targetFound) -->
       <div id="live-info-card" class="live-info-card hidden">
         <img id="live-card-thumb" class="live-card-thumb" alt="Vista previa de obra detectada" />
@@ -138,7 +154,7 @@
           <p id="live-card-meaning" class="live-card-meaning"></p>
           <div class="live-card-actions">
             <button id="live-read-more-btn" class="chip-action chip-primary" type="button">Historia completa</button>
-            <button id="toggle-wall-media-btn" class="chip-action chip-secondary" type="button">Ver Estudiantes (sin fondo)</button>
+            <button id="toggle-wall-media-btn" class="chip-action chip-secondary" type="button">Ver Holograma (sin fondo)</button>
           </div>
         </div>
       </div>

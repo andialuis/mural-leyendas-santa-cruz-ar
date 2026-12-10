@@ -84,7 +84,15 @@ if (typeof AFRAME !== "undefined") {
     });
   }
 
-  // 1b. Shader Stacked-Alpha con halo de luz sutil para videos estudiantiles sin fondo (iOS Safari + Android Chrome)
+  // Control global de efectos holográficos y teletransporte en shader stacked-alpha
+  const activeHoloMaterials = new Set();
+  let holoBeamStartMs = 0;
+
+  function triggerHoloTeleport() {
+    holoBeamStartMs = performance.now();
+  }
+
+  // 1b. Shader Stacked-Alpha Holograma + Teletransporte (compatible iOS Safari + Android Chrome)
   // Top half (v: 0.502..0.998) = RGB estudiantes | Bottom half (v: 0.002..0.498) = Mascara Alpha
   if (!AFRAME.shaders["stacked-alpha"]) {
     AFRAME.registerShader("stacked-alpha", {
@@ -106,6 +114,7 @@ if (typeof AFRAME !== "undefined") {
           uniforms: {
             tex: { value: texture },
             uTime: { value: 0 },
+            uBeam: { value: 1.25 },
           },
           vertexShader: `
             varying vec2 vUv;
@@ -117,11 +126,18 @@ if (typeof AFRAME !== "undefined") {
           fragmentShader: `
             uniform sampler2D tex;
             uniform float uTime;
+            uniform float uBeam;
             varying vec2 vUv;
 
             float sampleAlpha(vec2 uv) {
               vec2 c = vec2(clamp(uv.x, 0.002, 0.998), clamp(0.002 + uv.y * 0.496, 0.002, 0.496));
               return texture2D(tex, c).r;
+            }
+
+            float hash12(vec2 p) {
+              vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+              p3 += dot(p3, p3.yzx + 33.33);
+              return fract((p3.x + p3.y) * p3.z);
             }
 
             void main() {
@@ -130,44 +146,70 @@ if (typeof AFRAME !== "undefined") {
               float rawA = sampleAlpha(vUv);
               float alpha = smoothstep(0.18, 0.72, rawA);
 
-              // Halo luminoso sutil alrededor de la silueta del estudiante
+              // Borde holográfico cian-esmeralda alrededor de la silueta
               float d1x = 0.0055;
               float d1y = 0.0028;
               float nearA = max(
                 max(sampleAlpha(vUv + vec2(d1x, 0.0)), sampleAlpha(vUv - vec2(d1x, 0.0))),
                 max(sampleAlpha(vUv + vec2(0.0, d1y)), sampleAlpha(vUv - vec2(0.0, d1y)))
               );
-              float d2x = 0.0110;
-              float d2y = 0.0056;
+              float d2x = 0.0115;
+              float d2y = 0.0058;
               float wideA = max(
                 max(sampleAlpha(vUv + vec2(d2x, d2y)), sampleAlpha(vUv + vec2(-d2x, d2y))),
                 max(sampleAlpha(vUv + vec2(d2x, -d2y)), sampleAlpha(vUv - vec2(d2x, d2y)))
               );
+              float halo = clamp(max(nearA * 0.88, wideA * 0.56) - alpha, 0.0, 1.0);
 
-              float halo = clamp(max(nearA * 0.85, wideA * 0.52) - alpha, 0.0, 1.0);
-              float pulse = 0.5 + 0.5 * sin(uTime * 2.1 + vUv.y * 4.2);
-              vec3 glowCol = mix(vec3(1.0, 0.90, 0.58), vec3(0.38, 0.95, 0.74), pulse * 0.45);
+              // Escaneo horizontal y líneas sutiles de holograma sin sacrificar rostros ni camisas
+              float scanWave = 0.87 + 0.13 * sin(vUv.y * 175.0 - uTime * 8.5);
+              float holoFlicker = 0.93 + 0.07 * sin(uTime * 19.0 + sin(uTime * 6.0));
+              vec3 holoCyan = vec3(0.20, 0.93, 1.0);
+              vec3 holoEmerald = vec3(0.35, 0.96, 0.76);
+              float pulse = 0.5 + 0.5 * sin(uTime * 2.2 + vUv.y * 4.5);
+              vec3 holoTint = mix(holoCyan, holoEmerald, pulse * 0.45);
 
+              // Teletransporte ascendente horizontal (beamY barre de 0.0 a 1.18 en ~2.05s)
+              float beamY = clamp(uBeam, 0.0, 1.25);
+              float materialized = 1.0 - smoothstep(beamY - 0.07, beamY + 0.025, vUv.y);
+              float beamDist = abs(vUv.y - beamY);
+              float beamActive = step(beamY, 1.14);
+              float beamCore = exp(-beamDist * 40.0) * beamActive;
+              float beamGlow = exp(-beamDist * 15.0) * beamActive;
+              // Haz de proyección horizontal sutil extendido en el aire al teletransportar
+              float ringSpan = smoothstep(0.46, 0.14, abs(vUv.x - 0.5)) * beamActive;
+              float airRing = exp(-beamDist * 55.0) * ringSpan * 0.45;
+              // Destellos 2D cuánticos sobre el haz (sin columnas verticales)
+              float sparkNoise = hash12(vec2(floor(vUv.x * 54.0), floor(vUv.y * 104.0 - uTime * 24.0)));
+              float quant = step(0.74, sparkNoise) * exp(-beamDist * 20.0) * beamActive;
+
+              // Materializado: tono real + líneas holográficas + tinte cian y borde luminoso
               float innerRim = smoothstep(0.18, 0.52, rawA) * (1.0 - smoothstep(0.55, 0.90, rawA));
-              float topWarm = smoothstep(0.45, 0.95, vUv.y) * 0.06;
-              vec3 litRgb = mix(rgb + glowCol * topWarm, rgb + glowCol * 0.22, innerRim);
+              vec3 matCol = rgb * scanWave;
+              matCol = mix(matCol, mix(matCol, holoTint, 0.38), 0.20);
+              matCol = mix(matCol, matCol + holoTint * 0.42, innerRim);
 
-              float outAlpha = max(alpha, halo * 0.46);
+              // Fantasma holográfico pre-materialización encima del haz horizontal
+              float ghostScan = 0.30 + 0.70 * (0.5 + 0.5 * sin(vUv.y * 125.0 - uTime * 14.0));
+              vec3 ghostCol = holoCyan * (0.68 + 0.32 * ghostScan);
+
+              float bodyMask = mix(alpha * 0.34 * ghostScan, alpha * 0.92 * holoFlicker, materialized);
+              float beamAlpha = max(airRing, (beamCore * 0.98 + beamGlow * 0.56 + quant * 0.75) * max(alpha, halo * 0.85));
+              float outAlpha = max(bodyMask, max(halo * 0.60 * mix(0.45, 1.0, materialized), beamAlpha));
               if (outAlpha < 0.03) discard;
 
-              vec3 finalCol = mix(glowCol * 0.95, litRgb, smoothstep(0.05, 0.55, alpha));
-              gl_FragColor = vec4(finalCol, outAlpha);
+              vec3 baseCol = mix(ghostCol, matCol, materialized);
+              vec3 finalCol = mix(holoTint * 0.98, baseCol, smoothstep(0.05, 0.50, alpha));
+              finalCol += vec3(0.84, 0.99, 1.0) * ((beamCore * 1.15 + beamGlow * 0.42 + quant * 0.90) * max(alpha, halo) + airRing * 1.1);
+              gl_FragColor = vec4(finalCol, clamp(outAlpha, 0.0, 1.0));
             }
           `,
         });
-      },
-      tick: function (time) {
-        if (this.material && this.material.uniforms && this.material.uniforms.uTime) {
-          this.material.uniforms.uTime.value = (time || 0) * 0.001;
-        }
+        activeHoloMaterials.add(this.material);
       },
       remove: function () {
         if (this.material) {
+          activeHoloMaterials.delete(this.material);
           this.material.dispose();
           this.material = null;
         }
@@ -245,6 +287,127 @@ if (typeof AFRAME !== "undefined") {
       },
       remove: function () {
         this.el.removeObject3D("mesh");
+      },
+    });
+  }
+
+  // 2b. Proyector holográfico 3D en base + reloj uniforme para teletransporte GLSL
+  if (!AFRAME.components["holo-projector"]) {
+    let coneTex = null;
+    function getHoloConeTexture() {
+      if (coneTex) return coneTex;
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 256;
+      const g = c.getContext("2d");
+      const grad = g.createLinearGradient(0, 256, 0, 0);
+      grad.addColorStop(0.0, "rgba(34, 211, 238, 0.36)");
+      grad.addColorStop(0.28, "rgba(52, 211, 153, 0.12)");
+      grad.addColorStop(0.75, "rgba(34, 211, 238, 0.0)");
+      grad.addColorStop(1.0, "rgba(34, 211, 238, 0.0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 256);
+      coneTex = new THREE.CanvasTexture(c);
+      coneTex.colorSpace = THREE.SRGBColorSpace;
+      return coneTex;
+    }
+
+    AFRAME.registerComponent("holo-projector", {
+      init: function () {
+        const group = new THREE.Group();
+        const tiltX = Math.PI / 2 - 0.18;
+
+        const outerRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.30, 0.012, 8, 40),
+          new THREE.MeshBasicMaterial({
+            color: 0x22d3ee,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+          })
+        );
+        outerRing.rotation.x = tiltX;
+        group.add(outerRing);
+
+        const innerRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.20, 0.009, 8, 32),
+          new THREE.MeshBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+          })
+        );
+        innerRing.rotation.x = tiltX;
+        innerRing.position.y = 0.012;
+        group.add(innerRing);
+
+        const baseDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.29, 32),
+          new THREE.MeshBasicMaterial({
+            color: 0x06b6d4,
+            transparent: true,
+            opacity: 0.20,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+          })
+        );
+        baseDisc.rotation.x = -tiltX;
+        group.add(baseDisc);
+
+        const coneMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.36, 0.20, 0.86, 32, 1, true),
+          new THREE.MeshBasicMaterial({
+            map: getHoloConeTexture(),
+            transparent: true,
+            opacity: 0.48,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+          })
+        );
+        coneMesh.position.y = 0.44;
+        group.add(coneMesh);
+
+        this.outerRing = outerRing;
+        this.innerRing = innerRing;
+        this.coneMesh = coneMesh;
+        this.root = group;
+        this.el.setObject3D("mesh", group);
+      },
+      tick: function (time) {
+        if (!this.root || !isHierarchyVisible(this.el.object3D)) return;
+        const sec = (time || 0) * 0.001;
+        this.outerRing.rotation.z = sec * 1.1;
+        this.innerRing.rotation.z = -sec * 1.65;
+        this.coneMesh.rotation.y = sec * 0.35;
+
+        const elapsedTeleport = holoBeamStartMs > 0 ? Math.max(0.0, performance.now() - holoBeamStartMs - 180.0) : -1;
+        const beamProg =
+          holoBeamStartMs > 0 ? Math.min(1.25, Math.max(0.0, elapsedTeleport / 2050.0)) : 1.25;
+        const pulse = beamProg < 1.12 ? 0.82 : 0.42 + 0.12 * Math.sin(sec * 3.0);
+        this.coneMesh.material.opacity = pulse;
+
+        activeHoloMaterials.forEach((mat) => {
+          if (mat && mat.uniforms) {
+            if (mat.uniforms.uTime) mat.uniforms.uTime.value = sec;
+            if (mat.uniforms.uBeam) mat.uniforms.uBeam.value = beamProg;
+          }
+        });
+      },
+      remove: function () {
+        if (!this.root) return;
+        this.el.removeObject3D("mesh");
+        this.root.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        this.root = null;
       },
     });
   }
@@ -360,6 +523,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const soundBtn = document.getElementById("sound-btn");
   const iconMuted = document.getElementById("icon-muted");
   const iconUnmuted = document.getElementById("icon-unmuted");
+  const soundAlertBtn = document.getElementById("sound-alert-btn");
   const companionBtn = document.getElementById("companion-btn");
   const switchCamBtn = document.getElementById("switch-cam-btn");
   const catalogBtn = document.getElementById("catalog-btn");
@@ -447,11 +611,20 @@ document.addEventListener("DOMContentLoaded", () => {
     toastTimer = setTimeout(() => toastEl.classList.add("hidden"), duration);
   }
 
+  function syncSoundAlertVisibility() {
+    const info = getLegendByTarget(activeTargetIndex);
+    const hasSpokenAudio = !!(info && info.isStackedAlpha);
+    const shouldPrompt = isTargetVisible && wallShowVideo && hasSpokenAudio && muralVideo.muted;
+    if (soundAlertBtn) soundAlertBtn.classList.toggle("hidden", !shouldPrompt);
+    soundBtn.classList.toggle("needs-audio", shouldPrompt);
+  }
+
   function updateSoundUI() {
     const muted = muralVideo.muted;
     iconMuted.classList.toggle("hidden", !muted);
     iconUnmuted.classList.toggle("hidden", muted);
     soundBtn.classList.toggle("active", !muted);
+    syncSoundAlertVisibility();
   }
 
   function updatePlayPauseUI() {
@@ -680,8 +853,8 @@ document.addEventListener("DOMContentLoaded", () => {
     c.height = 256;
     const g = c.getContext("2d");
     const rad = g.createRadialGradient(128, 128, 8, 128, 128, 124);
-    rad.addColorStop(0, "rgba(254, 240, 138, 0.72)");
-    rad.addColorStop(0.45, "rgba(52, 211, 153, 0.30)");
+    rad.addColorStop(0, "rgba(103, 232, 249, 0.56)");
+    rad.addColorStop(0.45, "rgba(34, 211, 238, 0.24)");
     rad.addColorStop(1, "rgba(0, 0, 0, 0)");
     g.fillStyle = rad;
     g.fillRect(0, 0, 256, 256);
@@ -722,6 +895,16 @@ document.addEventListener("DOMContentLoaded", () => {
       stage.appendChild(spot);
     }
     if (spot) spot.setAttribute("visible", String(!!show));
+
+    let holoEl = stage.querySelector(".ar-holo-emitter");
+    if (!holoEl && show) {
+      holoEl = document.createElement("a-entity");
+      holoEl.className = "ar-holo-emitter";
+      holoEl.setAttribute("position", "0 -0.49 0.05");
+      holoEl.setAttribute("holo-projector", "");
+      stage.appendChild(holoEl);
+    }
+    if (holoEl) holoEl.setAttribute("visible", String(!!show));
   }
 
   function syncWallTargetMediaMode(targetEl) {
@@ -741,15 +924,19 @@ document.addEventListener("DOMContentLoaded", () => {
       );
       vidEl.setAttribute("visible", String(wallShowVideo));
     }
+    if (wallShowVideo && isStacked) {
+      triggerHoloTeleport();
+    }
     ensureStudentSpotlight(targetEl, wallShowVideo && isStacked);
     if (toggleWallMediaBtn) {
       toggleWallMediaBtn.textContent = wallShowVideo
         ? "Ver Personaje del Mural"
         : isStacked
-          ? "Ver Estudiantes (sin fondo)"
+          ? "Ver Holograma (sin fondo)"
           : "Ver Animación";
     }
     playPauseBtn.classList.toggle("hidden", !wallShowVideo || !isTargetVisible);
+    updateSoundUI();
     resizeVideoPlanesForMetadata();
   }
 
@@ -947,6 +1134,7 @@ document.addEventListener("DOMContentLoaded", () => {
       playPauseBtn.classList.add("hidden");
       muralVideo.pause();
       updatePlayPauseUI();
+      updateSoundUI();
     });
   }
 
@@ -996,14 +1184,19 @@ document.addEventListener("DOMContentLoaded", () => {
     updatePlayPauseUI();
   });
 
-  soundBtn.addEventListener("click", async () => {
-    muralVideo.muted = !muralVideo.muted;
+  async function toggleStudentAudio(forceUnmute = false) {
+    muralVideo.muted = forceUnmute ? false : !muralVideo.muted;
     updateSoundUI();
     if (!muralVideo.muted && isTargetVisible) {
       await muralVideo.play().catch(() => {});
     }
     showToast(muralVideo.muted ? "Sonido silenciado" : "Sonido activado");
-  });
+  }
+
+  soundBtn.addEventListener("click", () => toggleStudentAudio(false));
+  if (soundAlertBtn) {
+    soundAlertBtn.addEventListener("click", () => toggleStudentAudio(true));
+  }
 
   async function acquireCameraStream(targetFacing, previousDeviceId) {
     try {

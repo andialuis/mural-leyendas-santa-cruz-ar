@@ -453,6 +453,9 @@
   }
 
   function isHierarchyVisible(obj) {
+    if (window.MURAL_AR_UTILS && typeof window.MURAL_AR_UTILS.isHierarchyVisible === "function") {
+      return window.MURAL_AR_UTILS.isHierarchyVisible(obj);
+    }
     let cur = obj;
     while (cur) {
       if (!cur.visible) return false;

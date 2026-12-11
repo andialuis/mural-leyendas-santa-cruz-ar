@@ -1,8 +1,11 @@
 # Mural AR — Leyendas de Santa Cruz (Colegio Británico)
 
+[![CI Calidad WebAR](https://github.com/andialuis/mural-leyendas-santa-cruz-ar/actions/workflows/ci.yml/badge.svg)](https://github.com/andialuis/mural-leyendas-santa-cruz-ar/actions/workflows/ci.yml)
+[![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-059669.svg)](LICENSE)
+
 Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image Tracking)** 100% gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5**.
 
-> **Estado:** **Lista para usar (v2.14).** Incluye la transformación IA de fotos en 3 estilos (**Mural Cruceño**, **Leyenda Mágica** y **Animación 3D Pixar**) exportada directamente en **JPG de alta resolución** (`0.95`, sin compresión GIF) con **Gemini Nano Banana 2.1** detrás de un **Cloudflare Worker proxy** protegido, **aviso de privacidad antes del primer envío de una foto** y página [`privacidad.html`](privacidad.html). Incluye `assets/targets.mind` compilado con **las 21 obras reales del mural** (leyendas, monumentos, Catedral, Cruz Potenzada, flora y fauna), **22 recortes reales en relieve 2.5D** cargados en **WebP transparente** (`assets/personajes_webp/*.webp` con respaldo PNG), **7 presentaciones estudiantiles en holograma con teletransporte** (`assets/videos/alpha/target_{0,2,4,5,6,7,16}_alpha.mp4`), marco fino con el **Escudo Oficial del Colegio Británico** (`assets/escudo-cb.png`), scripts locales (`js/vendor/`), portada Open Graph (`assets/og-invitacion.jpg`) y `manifest.webmanifest`.
+> **Estado:** **Lista para usar (v2.16).** Incluye transformación IA de fotos en 3 estilos (**Mural Cruceño**, **Leyenda Mágica** y **Animación 3D Pixar**) exportada directamente en **JPG de alta resolución** (`0.95`, sin compresión GIF) con **Gemini Nano Banana 2.1** detrás de un **Cloudflare Worker proxy** protegido, **bloqueo automático de captura mientras se muestran hologramas de estudiantes**, **aviso de privacidad antes del primer envío** y página [`privacidad.html`](privacidad.html). Incluye `assets/targets.mind` compilado con **las 21 obras reales del mural**, **22 recortes reales en relieve 2.5D** cargados en **WebP transparente** (`assets/personajes_webp/*.webp` con respaldo PNG), **7 presentaciones estudiantiles en holograma** (`assets/videos/alpha/target_{0,2,4,5,6,7,16}_alpha.mp4`), marco fino con el **Escudo Oficial del Colegio Británico** (`assets/escudo-cb.png`), scripts locales (`js/vendor/`), integración CI con GitHub Actions, [`404.html`](404.html), [`robots.txt`](robots.txt), [`sitemap.xml`](sitemap.xml) y `manifest.webmanifest`.
 
 ---
 
@@ -38,13 +41,17 @@ Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image T
 
 ## Estructura del Proyecto
 
-- `index.html`: Escena A-Frame + MindAR (21 entidades `.mural-target`), HUD táctil, guía de pose y distancia, visor en vivo y museo cultural.
-- `css/styles.css`: Diseño móvil *glassmorphism*, retícula de escaneo, guía visual `#pose-distance-guide`, modo compacto en pantallas pequeñas y modal de vista previa JPG HD.
-- `js/leyendas-data.js`: Base cultural de las 21 obras del mural (`targetIndex: 0..20`, significados, historias, autores, categorías y rutas multimedia).
-- `js/ar-characters-3d.js`: Motor 2.5D Three.js/A-Frame que carga los 22 recortes transparentes reales del mural (`assets/personajes_webp/` con respaldo `personajes_png/`) y los anima en relieve con sombra y partículas.
-- `js/app.js`: Shaders GLSL (`stacked-alpha` para video estudiantil sin fondo y `chromakey`), placas 3D (`ar-plaque`), cambio de cámara trasera/selfie, Estudio Selfie con guía de distancia (`1.5–2.0 m`), contador de accesos y marco fino Canvas con Escudo Oficial del Colegio Británico.
-- `assets/`: `targets.mind` (21 obras), `escudo-cb.png`/`.webp`, `personajes_png/` y `personajes_webp/` (22 elementos reales del mural), `videos/alpha/` (7 MP4 stacked-alpha sin fondo, incl. Catedral), `galeria/01..21.jpg` y `targets_referencia/`.
-- `generar_qr.py` e `INICIAR_SERVIDOR_LOCAL.bat`: Utilidades para pruebas locales y generación de QR imprimible.
+- `index.html`, `404.html`, `privacidad.html`: Escena A-Frame + MindAR (`21` entidades `.mural-target`), página de error 404 para GitHub Pages y política de privacidad.
+- `css/styles.css`: Diseño móvil *glassmorphism*, retícula de escaneo, guía `#pose-distance-guide`, modo compacto para pantallas pequeñas y modal JPG HD.
+- `js/leyendas-data.js`: Base cultural de las 21 obras (`targetIndex: 0..20`, significados, historias, autores y rutas).
+- `js/ar-components.js`: Componentes Three.js/A-Frame (`mural-aura` con textura compartida, `holo-projector`, `ar-plaque`) y shaders GLSL (`stacked-alpha`, `chromakey`).
+- `js/ar-characters-3d.js`: Motor 2.5D que carga los 22 recortes reales del mural (`assets/personajes_webp/` con respaldo `personajes_png/`).
+- `js/frame-renderer.js`: Renderizador Canvas 2D del marco fino del Oriente Boliviano y el Escudo Oficial del Colegio Británico.
+- `js/photo-animator.js`: Cliente del proxy seguro Cloudflare Worker y exportador JPG HD (`0.95`).
+- `js/app.js`: Orquestador de cámara dual, detección MindAR, Estudio Selfie (`1.5–2.0 m`), contador de accesos y candado de privacidad.
+- `scripts/verify_project.mjs` y `.github/workflows/ci.yml`: Suite de verificación automatizada (`npm test`) y CI continuo en GitHub Actions.
+- `assets/`: `targets.mind` (21 obras), `escudo-cb.*`, `personajes_png/` y `personajes_webp/` (22 elementos), `videos/alpha/` (7 MP4 sin fondo), `galeria/01..21.jpg` y `targets_referencia/`.
+- `generar_qr.py` e `INICIAR_SERVIDOR_LOCAL.bat`: Utilidades para pruebas locales y QR imprimible.
 
 ---
 

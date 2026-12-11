@@ -1,0 +1,19 @@
+{
+  "name": "mural-leyendas-santa-cruz-ar",
+  "version": "2.16.0",
+  "private": true,
+  "description": "Experiencia WebAR gratuita y open source para las 21 obras del mural Leyendas de Santa Cruz del Colegio Británico.",
+  "homepage": "https://andialuis.github.io/mural-leyendas-santa-cruz-ar/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andialuis/mural-leyendas-santa-cruz-ar.git"
+  },
+  "license": "MIT",
+  "scripts": {
+    "check": "node scripts/verify_project.mjs",
+    "test": "node scripts/verify_project.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

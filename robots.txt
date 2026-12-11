@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://andialuis.github.io/mural-leyendas-santa-cruz-ar/sitemap.xml

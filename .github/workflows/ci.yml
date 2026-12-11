@@ -1,0 +1,35 @@
+name: CI Calidad WebAR
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Validar proyecto WebAR y GitHub Pages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Ejecutar verificación integral (JS, DOM, 21 obras, activos y privacidad)
+        run: npm test
+
+      - name: Validar sintaxis Python auxiliar
+        run: python3 -m py_compile generar_qr.py

@@ -1,7 +1,18 @@
+# Python & OS caches
 __pycache__/
-*.pyc
+*.py[cod]
+*.log
 .DS_Store
 Thumbs.db
 desktop.ini
-*.log
+
+# Node & test outputs
+node_modules/
+playwright-report/
+test-results/
+.cache/
+
+# Local secrets & generated print artifacts
+.env
+.env.*
 QR_Mural_AR.png

@@ -23,7 +23,7 @@
   <meta name="twitter:title" content="Dicen que afuera del Británico pasan cosas… 👀" />
   <meta name="twitter:description" content="Enfoca los murales de nuestro muro con tu celular. Ven a verlo por ti." />
   <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg" />
-  <link rel="manifest" href="./manifest.webmanifest?v=2.13" />
+  <link rel="manifest" href="./manifest.webmanifest?v=2.14" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link
     rel="icon"
@@ -34,11 +34,11 @@
   <!-- A-Frame 1.5.0 y MindAR 1.2.5 alojados localmente (100% Gratuito y Open Source) -->
   <script src="./js/vendor/aframe.min.js?v=1.5.0"></script>
   <script src="./js/vendor/mindar-image-aframe.prod.js?v=1.2.5"></script>
-  <script src="./js/leyendas-data.js?v=2.13"></script>
-  <script src="./js/ar-characters-3d.js?v=2.13"></script>
-  <script src="./js/photo-animator.js?v=2.13"></script>
+  <script src="./js/leyendas-data.js?v=2.14"></script>
+  <script src="./js/ar-characters-3d.js?v=2.14"></script>
+  <script src="./js/photo-animator.js?v=2.14"></script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=2.13" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.14" />
 </head>
 <body>
   <main id="ar-main">
@@ -139,7 +139,22 @@
         <span class="corner br"></span>
         <div class="scan-line"></div>
       </div>
-      <p class="scan-hint">Enfoca una obra del mural para activar la magia AR</p>
+      <p class="scan-hint">Enfoca cualquiera de las 21 obras del mural para activar la magia AR</p>
+    </div>
+
+    <!-- Guía de distancia y ubicación ideal en Modo Foto / Selfie (no sale en la foto) -->
+    <div id="pose-distance-guide" class="pose-distance-guide hidden" aria-live="polite">
+      <div id="pose-zone-frame" class="pose-zone-frame side-left" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="6.5" r="3"></circle>
+          <path d="M7.5 20v-4.5a4.5 4.5 0 0 1 9 0V20"></path>
+        </svg>
+        <span id="pose-zone-label">Párate aquí</span>
+      </div>
+      <div id="pose-distance-pill" class="pose-distance-pill">
+        <span class="pose-dot" aria-hidden="true"></span>
+        <span id="pose-distance-text">Distancia ideal: 1.5–2 m • Párate en el recuadro</span>
+      </div>
     </div>
 
     <!-- Barra Inferior: Alerta de Audio + Tarjeta Viva de Significado + Botón Disparador -->
@@ -187,7 +202,7 @@
       <!-- Dock interactivo para elegir y posar con personajes 3D (Foto / Selfie) -->
       <div id="companion-dock" class="companion-dock hidden" aria-label="Estudio Selfie con Personaje del Mural">
         <div class="companion-dock-head">
-          <span class="companion-hint">Arrastra el personaje • Posa junto a la pintura</span>
+          <span class="companion-hint">Arrastra al personaje • Posa 1.5–2 m</span>
           <div class="companion-tools">
             <button id="char-scale-down" class="mini-tool-btn" type="button" aria-label="Reducir personaje" title="Más pequeño">&minus;</button>
             <button id="char-scale-up" class="mini-tool-btn" type="button" aria-label="Agrandar personaje" title="Más grande">+</button>
@@ -270,21 +285,20 @@
 
       <div class="preview-image-wrap">
         <img id="captured-preview" alt="Fotografía combinada de cámara real y capa de Realidad Aumentada" />
-        <canvas id="animated-preview-canvas" class="hidden" aria-label="Previsualización animada generada con inteligencia artificial"></canvas>
         <div id="animate-loading-badge" class="animate-loading-badge hidden" aria-live="polite">
           <span class="mini-spinner" aria-hidden="true"></span>
-          <span id="animate-loading-text">Creando imagen animada con IA...</span>
+          <span id="animate-loading-text">Transformando tu foto en HD con IA...</span>
         </div>
       </div>
 
       <label class="frame-toggle">
         <input type="checkbox" id="frame-toggle-checkbox" checked />
-        <span>Marco artesanal del Oriente Boliviano</span>
+        <span>Marco del Oriente y Escudo Británico</span>
       </label>
 
-      <div class="animate-studio" aria-label="Convertir foto en imagen animada con IA">
+      <div class="animate-studio" aria-label="Transformar foto en 3 estilos artísticos con IA">
         <div class="animate-studio-head">
-          <span class="animate-studio-title">Animar foto (3 tipos con IA Gemini)</span>
+          <span class="animate-studio-title">Estilos artísticos con IA Gemini (JPG HD)</span>
           <button id="reset-static-btn" class="animate-reset-btn hidden" type="button">Ver foto original</button>
         </div>
         <div class="animate-style-grid">
@@ -296,9 +310,9 @@
             <span class="style-emoji" aria-hidden="true">✨</span>
             <strong>Leyenda Mágica</strong>
           </button>
-          <button class="animate-style-btn" data-style="holograma" type="button" aria-pressed="false">
-            <span class="style-emoji" aria-hidden="true">💠</span>
-            <strong>Holograma 3D</strong>
+          <button class="animate-style-btn" data-style="pixar" type="button" aria-pressed="false">
+            <span class="style-emoji" aria-hidden="true">🎬</span>
+            <strong>Animación 3D Pixar</strong>
           </button>
         </div>
       </div>
@@ -362,89 +376,207 @@
       </a-entity>
     </a-camera>
 
-    <!-- Entidades multi-target (0..7): personaje 3D animado saltando del mural + placa artesanal + video conmutable -->
+    <!-- Entidades multi-target (0..20): las 21 obras del mural con animación 2.5D, aura y placa artesanal -->
     <a-entity id="mural-target-0" class="mural-target" data-target-index="0" mindar-image-target="targetIndex: 0">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: carreton; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: carreton; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.96" height="1.0" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Carretón de la Otra Vida; tag: LEYENDA TRADICIONAL" position="0 0.68 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.68 0.14; to: 0 0.73 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-1" class="mural-target" data-target-index="1" mindar-image-target="targetIndex: 1">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.24; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: viudita; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: viudita; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: La Viudita; tag: LEYENDA URBANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-2" class="mural-target" data-target-index="2" mindar-image-target="targetIndex: 2">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.26; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: jichi; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: jichi; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Jichi; tag: MITO ECOLÓGICO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-3" class="mural-target" data-target-index="3" mindar-image-target="targetIndex: 3">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: duende; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: duende; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Duende; tag: LEYENDA FOLCLÓRICA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-4" class="mural-target" data-target-index="4" mindar-image-target="targetIndex: 4">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: guajojo; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: guajojo; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Guajojó; tag: LEYENDA CHIQUITANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-5" class="mural-target" data-target-index="5" mindar-image-target="targetIndex: 5">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: angelito; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: angelito; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Angelito Chiquitano; tag: ARTE MISIONAL" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-6" class="mural-target" data-target-index="6" mindar-image-target="targetIndex: 6">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: tajibo; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: tajibo; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Tajibo Amarillo; tag: FLORA EMBLEMÁTICA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
 
     <a-entity id="mural-target-7" class="mural-target" data-target-index="7" mindar-image-target="targetIndex: 7">
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
-        <a-entity class="ar-wall-character" ar-character-3d="character: patuju; scaleFactor: 1.08" position="0 -0.04 0.30"></a-entity>
+        <a-entity class="ar-wall-character" ar-character-3d="character: hospitalidad; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
         <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: Ley del Cruceño: Hospitalidad; tag: IDENTIDAD CULTURAL" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
-        <a-entity mural-aura="count: 65"></a-entity>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-8" class="mural-target" data-target-index="8" mindar-image-target="targetIndex: 8">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #14b8a6; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: canoto; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: Monumento a Cañoto; tag: HISTORIA Y HEROÍSMO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-9" class="mural-target" data-target-index="9" mindar-image-target="targetIndex: 9">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #f59e0b; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: chiriguano; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: Monumento al Chiriguano; tag: RAÍZ GUARANÍ" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-10" class="mural-target" data-target-index="10" mindar-image-target="targetIndex: 10">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fb7185; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: madre_india; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: Monumento a la Madre India; tag: PATRIMONIO CRUCEÑO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-11" class="mural-target" data-target-index="11" mindar-image-target="targetIndex: 11">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fb923c; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: tucan; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: El Tucán Toco; tag: FAUNA DEL ORIENTE" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-12" class="mural-target" data-target-index="12" mindar-image-target="targetIndex: 12">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #ef4444; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: abuelo; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: Máscaras de los Abuelos; tag: DANZA CHIQUITANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-13" class="mural-target" data-target-index="13" mindar-image-target="targetIndex: 13">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #3b82f6; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: paraba; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: Paraba Azul y Amarilla; tag: COLEGIO BRITÁNICO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-14" class="mural-target" data-target-index="14" mindar-image-target="targetIndex: 14">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #ef4444; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: cruz_potenzada; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: La Cruz Potenzada; tag: SÍMBOLO CRUCEÑO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-15" class="mural-target" data-target-index="15" mindar-image-target="targetIndex: 15">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #facc15; opacity: 0.24; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: cristo_redentor; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: Monumento al Cristo Redentor; tag: HITO HISTÓRICO" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-16" class="mural-target" data-target-index="16" mindar-image-target="targetIndex: 16">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #f97316; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: catedral; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
+        <a-plane class="ar-plaque" ar-plaque="title: Catedral de San Lorenzo; tag: BASÍLICA MENOR" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-17" class="mural-target" data-target-index="17" mindar-image-target="targetIndex: 17">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #34d399; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: mojon; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: El Mojón con Cara; tag: LEYENDA URBANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-18" class="mural-target" data-target-index="18" mindar-image-target="targetIndex: 18">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #10b981; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: patuju; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: La Flor del Patujú; tag: FLORA EMBLEMÁTICA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-19" class="mural-target" data-target-index="19" mindar-image-target="targetIndex: 19">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #f472b6; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: toborochi; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: El Toborochi; tag: LEYENDA DEL ORIGEN" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
+      </a-entity>
+    </a-entity>
+
+    <a-entity id="mural-target-20" class="mural-target" data-target-index="20" mindar-image-target="targetIndex: 20">
+      <a-entity class="ar-stage" scale="0.01 0.01 0.01">
+        <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #22c55e; opacity: 0.25; transparent: true"></a-plane>
+        <a-entity class="ar-wall-character" ar-character-3d="character: bibosi; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
+        <a-plane class="ar-plaque" ar-plaque="title: El Bibosi en Motacú; tag: LEYENDA DE LA SELVA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
+        <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
     </a-entity>
   </a-scene>
   </main>
 
-  <script src="./js/app.js?v=2.13"></script>
+  <script src="./js/app.js?v=2.14"></script>
 </body>
 </html>

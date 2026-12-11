@@ -548,6 +548,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const charScaleUpBtn = document.getElementById("char-scale-up");
   const charRotateBtn = document.getElementById("char-rotate-btn");
   const closeCompanionBtn = document.getElementById("close-companion-btn");
+  const poseDistanceGuide = document.getElementById("pose-distance-guide");
+  const poseZoneFrame = document.getElementById("pose-zone-frame");
+  const poseDistanceText = document.getElementById("pose-distance-text");
 
   const activeLegendPill = document.getElementById("active-legend-pill");
   const pillTagMini = document.getElementById("pill-tag-mini");
@@ -572,10 +575,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const drawerAuthors = document.getElementById("drawer-authors");
   const drawerCharacters = document.getElementById("drawer-characters");
 
-  // Modal Previsualización y Animador IA
+  // Modal Previsualización y Transformador IA (JPG HD)
   const previewModal = document.getElementById("preview-modal");
   const capturedPreview = document.getElementById("captured-preview");
-  const animatedPreviewCanvas = document.getElementById("animated-preview-canvas");
   const animateLoadingBadge = document.getElementById("animate-loading-badge");
   const animateLoadingText = document.getElementById("animate-loading-text");
   const resetStaticBtn = document.getElementById("reset-static-btn");
@@ -588,6 +590,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const aiConsentModal = document.getElementById("ai-consent-modal");
   const aiConsentAccept = document.getElementById("ai-consent-accept");
   const aiConsentCancel = document.getElementById("ai-consent-cancel");
+
+  const escudoCrestImg = new Image();
+  escudoCrestImg.crossOrigin = "anonymous";
+  escudoCrestImg.src = "./assets/escudo-cb.png";
 
   const catalog = Array.isArray(window.MURAL_LEYENDAS) ? window.MURAL_LEYENDAS : [];
 
@@ -608,17 +614,16 @@ document.addEventListener("DOMContentLoaded", () => {
   let companionActive = false;
   let companionCharId = "duende";
   // Coordenadas normalizadas en pantalla (-0.85..0.85 horizontal, -0.75..0.75 vertical)
-  let companionNorm = { nx: 0.34, ny: -0.06 };
+  let companionNorm = { nx: 0.36, ny: -0.1 };
   let companionScale = 1.0;
   let companionRotY = -14;
   let lastDrawerTrigger = null;
   let lastPreviewTrigger = null;
   let pausedByVisibility = false;
   let activeAnimationStyle = null;
-  let activeAnimSession = null;
   let isGeneratingAnimation = false;
   const styledImageCache = new Map();
-  const animatedExportCache = new Map();
+  const styledExportCache = new Map();
 
   function getFocusableInDialog(dialogEl) {
     if (!dialogEl) return [];
@@ -960,7 +965,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const charEl = targetEl.querySelector(".ar-wall-character");
     const vidEl = targetEl.querySelector(".ar-video-plane");
     const info = getLegendByTarget(activeTargetIndex);
+    const hasWallVideo = Boolean(info && info.videoSrc);
     const isStacked = !!(info && info.isStackedAlpha);
+
+    if (!hasWallVideo && wallShowVideo) {
+      wallShowVideo = false;
+    }
 
     if (charEl) charEl.setAttribute("visible", String(!wallShowVideo));
     if (vidEl) {
@@ -970,20 +980,23 @@ document.addEventListener("DOMContentLoaded", () => {
           ? "shader: stacked-alpha; src: #mural-video; transparent: true;"
           : "shader: flat; src: #mural-video; transparent: true; alphaTest: 0.02;"
       );
-      vidEl.setAttribute("visible", String(wallShowVideo));
+      vidEl.setAttribute("visible", String(wallShowVideo && hasWallVideo));
     }
     if (wallShowVideo && isStacked) {
       triggerHoloTeleport();
     }
     ensureStudentSpotlight(targetEl, wallShowVideo && isStacked);
     if (toggleWallMediaBtn) {
-      toggleWallMediaBtn.textContent = wallShowVideo
-        ? "Ver Personaje del Mural"
-        : isStacked
-          ? "Ver Holograma (sin fondo)"
-          : "Ver Animación";
+      toggleWallMediaBtn.classList.toggle("hidden", !hasWallVideo);
+      if (hasWallVideo) {
+        toggleWallMediaBtn.textContent = wallShowVideo
+          ? "Ver Personaje del Mural"
+          : isStacked
+            ? "Ver Holograma (sin fondo)"
+            : "Ver Animación";
+      }
     }
-    playPauseBtn.classList.toggle("hidden", !wallShowVideo || !isTargetVisible);
+    playPauseBtn.classList.toggle("hidden", !wallShowVideo || !isTargetVisible || !hasWallVideo);
     updateSoundUI();
     resizeVideoPlanesForMetadata();
   }
@@ -991,6 +1004,29 @@ document.addEventListener("DOMContentLoaded", () => {
   function syncScanningVisibility() {
     const hide = isTargetVisible || companionActive;
     scanningOverlay.classList.toggle("is-hidden", hide);
+  }
+
+  function syncPoseGuideUI() {
+    if (!poseDistanceGuide) return;
+    poseDistanceGuide.classList.toggle("hidden", !companionActive);
+    if (!companionActive) return;
+
+    const charOnLeft = companionNorm.nx < 0;
+    if (poseZoneFrame) {
+      poseZoneFrame.classList.toggle("side-left", !charOnLeft);
+      poseZoneFrame.classList.toggle("side-right", charOnLeft);
+    }
+    if (poseDistanceText) {
+      if (isFrontCamera) {
+        poseDistanceText.textContent = "Selfie (~1 m) • Ubícate en el recuadro verde";
+      } else if (companionScale > 1.24) {
+        poseDistanceText.textContent = "Ideal: 2.0–2.5 m • O reduce el personaje (-)";
+      } else if (companionScale < 0.78) {
+        poseDistanceText.textContent = "Ideal: 1.0–1.5 m • O agranda el personaje (+)";
+      } else {
+        poseDistanceText.textContent = "Ideal: 1.5–2.0 m • Párate en el recuadro verde";
+      }
+    }
   }
 
   function getCompanionProjection() {
@@ -1011,7 +1047,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const { depth, visibleW, visibleH } = getCompanionProjection();
     const posX = companionNorm.nx * (visibleW * 0.42);
     const posY = companionNorm.ny * (visibleH * 0.36);
-    const worldScale = visibleH * 0.56 * companionScale;
+    // Proporción equilibrada junto a personas a 1.5-2 m (~30-34% de la altura útil)
+    const worldScale = visibleH * 0.38 * companionScale;
 
     companionRig.setAttribute("position", `${posX.toFixed(2)} ${posY.toFixed(2)} ${(-depth).toFixed(2)}`);
     companionRig.setAttribute("rotation", `0 ${companionRotY.toFixed(1)} 0`);
@@ -1019,6 +1056,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "ar-character-3d",
       `character: ${companionCharId}; scaleFactor: ${worldScale.toFixed(2)}`
     );
+    syncPoseGuideUI();
   }
 
   function renderCompanionChips() {
@@ -1049,8 +1087,8 @@ document.addEventListener("DOMContentLoaded", () => {
     companionActive = !!active;
     if (preferredCharId) companionCharId = preferredCharId;
     if (companionActive) {
-      companionNorm.nx = isFrontCamera ? 0.36 : 0.0;
-      companionNorm.ny = -0.04;
+      companionNorm.nx = isFrontCamera ? 0.38 : 0.34;
+      companionNorm.ny = -0.1;
       applyCompanionTransform();
       renderCompanionChips();
     }
@@ -1059,6 +1097,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dragStage) dragStage.classList.toggle("hidden", !companionActive);
     if (companionBtn) companionBtn.classList.toggle("active", companionActive);
     syncScanningVisibility();
+    syncPoseGuideUI();
 
     if (companionActive) {
       liveInfoCard.classList.add("hidden");
@@ -1084,22 +1123,19 @@ document.addEventListener("DOMContentLoaded", () => {
       const mapChar = window.MURAL_AR_CHARACTERS && window.MURAL_AR_CHARACTERS.byTargetIndex;
       const defaultChar = isTargetVisible && mapChar ? mapChar[activeTargetIndex] || "duende" : companionCharId;
       setCompanionActive(!companionActive, defaultChar);
-      if (companionActive) {
-        showToast("Arrastra el personaje del mural y tómate tu foto o selfie");
-      }
     });
   }
 
   if (closeCompanionBtn) closeCompanionBtn.addEventListener("click", () => setCompanionActive(false));
   if (charScaleDownBtn) {
     charScaleDownBtn.addEventListener("click", () => {
-      companionScale = Math.max(0.45, companionScale - 0.14);
+      companionScale = Math.max(0.55, companionScale - 0.12);
       applyCompanionTransform();
     });
   }
   if (charScaleUpBtn) {
     charScaleUpBtn.addEventListener("click", () => {
-      companionScale = Math.min(1.85, companionScale + 0.14);
+      companionScale = Math.min(1.65, companionScale + 0.12);
       applyCompanionTransform();
     });
   }
@@ -1158,21 +1194,23 @@ document.addEventListener("DOMContentLoaded", () => {
       animateStageIn(el);
       showLiveContextFor(info);
 
-      const desiredSrc = info.videoSrc || "./assets/animacion.mp4";
-      if (muralVideo.dataset.activeTarget !== String(idx)) {
-        muralVideo.dataset.activeTarget = String(idx);
-        muralVideo.src = desiredSrc;
-        muralVideo.load();
-      }
-
-      if (wallShowVideo) {
-        try {
-          await muralVideo.play();
-        } catch (_) {
-          muralVideo.muted = true;
-          updateSoundUI();
-          muralVideo.play().catch(() => {});
+      if (info && info.videoSrc) {
+        if (muralVideo.dataset.activeTarget !== String(idx)) {
+          muralVideo.dataset.activeTarget = String(idx);
+          muralVideo.src = info.videoSrc;
+          muralVideo.load();
         }
+        if (wallShowVideo) {
+          try {
+            await muralVideo.play();
+          } catch (_) {
+            muralVideo.muted = true;
+            updateSoundUI();
+            muralVideo.play().catch(() => {});
+          }
+        }
+      } else {
+        muralVideo.pause();
       }
       updatePlayPauseUI();
     });
@@ -1381,6 +1419,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setCompanionActive(true, (mapChar && mapChar[activeTargetIndex]) || "duende");
       } else {
         syncScanningVisibility();
+        syncPoseGuideUI();
       }
 
       if (result.switched) {
@@ -1670,40 +1709,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function drawArtisanalOrienteFrame(ctx, outW, outH) {
     const minDim = Math.min(outW, outH);
-    const frameW = Math.max(22, Math.round(minDim * 0.044));
+    // Marco fino y elegante (~2.2% del lado menor) para dar todo el protagonismo a la foto
+    const frameW = Math.max(8, Math.round(minDim * 0.022));
     const innerPad = frameW;
-    const medCenter = frameW * 0.62;
-    const medRadius = frameW * 0.54;
+    const medCenter = frameW * 0.56;
+    const medRadius = frameW * 0.48;
 
-    // 1. Sombra interior en los 4 lados para sensación de profundidad de marco tallado
+    // 1. Sombra interior sutil para sensación de profundidad de marco tallado
     ctx.save();
-    const shadowSize = Math.max(10, Math.round(frameW * 0.45));
+    const shadowSize = Math.max(4, Math.round(frameW * 0.36));
     const topSh = ctx.createLinearGradient(0, innerPad, 0, innerPad + shadowSize);
-    topSh.addColorStop(0, "rgba(12, 6, 2, 0.48)");
+    topSh.addColorStop(0, "rgba(12, 6, 2, 0.40)");
     topSh.addColorStop(1, "rgba(12, 6, 2, 0)");
     ctx.fillStyle = topSh;
     ctx.fillRect(innerPad, innerPad, outW - innerPad * 2, shadowSize);
 
     const botSh = ctx.createLinearGradient(0, outH - innerPad, 0, outH - innerPad - shadowSize);
-    botSh.addColorStop(0, "rgba(12, 6, 2, 0.52)");
+    botSh.addColorStop(0, "rgba(12, 6, 2, 0.44)");
     botSh.addColorStop(1, "rgba(12, 6, 2, 0)");
     ctx.fillStyle = botSh;
     ctx.fillRect(innerPad, outH - innerPad - shadowSize, outW - innerPad * 2, shadowSize);
 
     const leftSh = ctx.createLinearGradient(innerPad, 0, innerPad + shadowSize, 0);
-    leftSh.addColorStop(0, "rgba(12, 6, 2, 0.36)");
+    leftSh.addColorStop(0, "rgba(12, 6, 2, 0.30)");
     leftSh.addColorStop(1, "rgba(12, 6, 2, 0)");
     ctx.fillStyle = leftSh;
     ctx.fillRect(innerPad, innerPad, shadowSize, outH - innerPad * 2);
 
     const rightSh = ctx.createLinearGradient(outW - innerPad, 0, outW - innerPad - shadowSize, 0);
-    rightSh.addColorStop(0, "rgba(12, 6, 2, 0.36)");
+    rightSh.addColorStop(0, "rgba(12, 6, 2, 0.30)");
     rightSh.addColorStop(1, "rgba(12, 6, 2, 0)");
     ctx.fillStyle = rightSh;
     ctx.fillRect(outW - innerPad - shadowSize, innerPad, shadowSize, outH - innerPad * 2);
     ctx.restore();
 
-    // 2. Moldura de madera de tajibo/mara con bisel en relieve
+    // 2. Moldura fina de madera de tajibo/mara
     const woodGrad = ctx.createLinearGradient(0, 0, outW, outH);
     woodGrad.addColorStop(0, "#2f1306");
     woodGrad.addColorStop(0.35, "#5c270d");
@@ -1715,9 +1755,9 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.fillRect(0, frameW, frameW, outH - frameW * 2);
     ctx.fillRect(outW - frameW, frameW, frameW, outH - frameW * 2);
 
-    // Banda interior oscura donde se teje la guarda chiquitana
-    const bandInset = Math.round(frameW * 0.23);
-    const bandThick = frameW - bandInset * 2;
+    // Banda interior donde se teje la guarda chiquitana
+    const bandInset = Math.round(frameW * 0.22);
+    const bandThick = Math.max(3, frameW - bandInset * 2);
     ctx.fillStyle = "#1b0b04";
     ctx.fillRect(frameW, bandInset, outW - frameW * 2, bandThick);
     ctx.fillRect(frameW, outH - frameW + bandInset, outW - frameW * 2, bandThick);
@@ -1726,20 +1766,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Filetes metálicos dorados y línea esmeralda interior
     ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
-    ctx.lineWidth = Math.max(1.4, frameW * 0.055);
+    ctx.lineWidth = Math.max(0.8, frameW * 0.055);
     ctx.strokeRect(frameW * 0.1, frameW * 0.1, outW - frameW * 0.2, outH - frameW * 0.2);
 
     ctx.strokeStyle = "#d97706";
-    ctx.lineWidth = Math.max(1.2, frameW * 0.042);
+    ctx.lineWidth = Math.max(0.7, frameW * 0.042);
     ctx.strokeRect(bandInset, bandInset, outW - bandInset * 2, outH - bandInset * 2);
     ctx.strokeRect(frameW - bandInset, frameW - bandInset, outW - (frameW - bandInset) * 2, outH - (frameW - bandInset) * 2);
 
     ctx.strokeStyle = "#10b981";
-    ctx.lineWidth = Math.max(1.6, frameW * 0.06);
-    ctx.strokeRect(frameW - 1, frameW - 1, outW - (frameW - 1) * 2, outH - (frameW - 1) * 2);
+    ctx.lineWidth = Math.max(0.9, frameW * 0.06);
+    ctx.strokeRect(Math.max(1, frameW - 0.5), Math.max(1, frameW - 0.5), outW - Math.max(2, frameW * 2 - 1), outH - Math.max(2, frameW * 2 - 1));
 
-    // 3. Guarda geométrica tejida chiquitana/guaraní con puntos dorados de hilo entre rombos
-    const step = Math.max(18, Math.round(bandThick * 1.45));
+    // 3. Guarda geométrica tejida chiquitana/guaraní proporcionada al grosor del marco
+    const step = Math.max(10, Math.round(bandThick * 1.48));
     const diamondR = bandThick * 0.34;
     const cornerClearance = medCenter + medRadius + diamondR * 1.6;
 
@@ -1754,8 +1794,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const mx = x + step * 0.5;
         ctx.fillStyle = "rgba(251, 191, 36, 0.72)";
         ctx.beginPath();
-        ctx.arc(mx, frameW * 0.5, Math.max(1.2, diamondR * 0.2), 0, Math.PI * 2);
-        ctx.arc(mx, outH - frameW * 0.5, Math.max(1.2, diamondR * 0.2), 0, Math.PI * 2);
+        ctx.arc(mx, frameW * 0.5, Math.max(0.8, diamondR * 0.19), 0, Math.PI * 2);
+        ctx.arc(mx, outH - frameW * 0.5, Math.max(0.8, diamondR * 0.19), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1771,21 +1811,21 @@ document.addEventListener("DOMContentLoaded", () => {
         const my = y + step * 0.5;
         ctx.fillStyle = "rgba(251, 191, 36, 0.72)";
         ctx.beginPath();
-        ctx.arc(frameW * 0.5, my, Math.max(1.2, diamondR * 0.2), 0, Math.PI * 2);
-        ctx.arc(outW - frameW * 0.5, my, Math.max(1.2, diamondR * 0.2), 0, Math.PI * 2);
+        ctx.arc(frameW * 0.5, my, Math.max(0.8, diamondR * 0.19), 0, Math.PI * 2);
+        ctx.arc(outW - frameW * 0.5, my, Math.max(0.8, diamondR * 0.19), 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 4. Filigranas doradas y brotes de tajibo abrazando las 4 esquinas internas
-    const filLen = Math.round(frameW * 1.55);
-    const filOff = frameW + Math.round(frameW * 0.26);
+    // 4. Filigranas doradas delicadas abrazando las 4 esquinas internas
+    const filLen = Math.round(frameW * 1.25);
+    const filOff = frameW + Math.round(frameW * 0.24);
     drawCornerFiligree(ctx, filOff, filOff, 1, 1, filLen);
     drawCornerFiligree(ctx, outW - filOff, filOff, -1, 1, filLen);
     drawCornerFiligree(ctx, filOff, outH - filOff, 1, -1, filLen);
     drawCornerFiligree(ctx, outW - filOff, outH - filOff, -1, -1, filLen);
 
-    // 5. Medallones esquineros con Cruz Potenzada cruceña en relieve
+    // 5. Medallones esquineros con Cruz Potenzada cruceña
     const corners = [
       [medCenter, medCenter],
       [outW - medCenter, medCenter],
@@ -1794,11 +1834,11 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
     corners.forEach(([cx, cy]) => {
       ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-      ctx.shadowBlur = Math.round(frameW * 0.25);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+      ctx.shadowBlur = Math.max(2, Math.round(frameW * 0.24));
       ctx.beginPath();
       ctx.arc(cx, cy, medRadius, 0, Math.PI * 2);
-      const medGrad = ctx.createRadialGradient(cx - medRadius * 0.25, cy - medRadius * 0.25, 2, cx, cy, medRadius);
+      const medGrad = ctx.createRadialGradient(cx - medRadius * 0.25, cy - medRadius * 0.25, 1, cx, cy, medRadius);
       medGrad.addColorStop(0, "#5c270d");
       medGrad.addColorStop(1, "#260f05");
       ctx.fillStyle = medGrad;
@@ -1806,31 +1846,31 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.shadowBlur = 0;
 
       ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = Math.max(1.8, frameW * 0.068);
+      ctx.lineWidth = Math.max(1.0, frameW * 0.068);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cx, cy, medRadius * 0.82, 0, Math.PI * 2);
+      ctx.arc(cx, cy, medRadius * 0.8, 0, Math.PI * 2);
       ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = Math.max(1.2, frameW * 0.04);
+      ctx.lineWidth = Math.max(0.7, frameW * 0.042);
       ctx.stroke();
 
-      drawCruzPotenzada(ctx, cx, cy, medRadius * 0.64);
+      drawCruzPotenzada(ctx, cx, cy, medRadius * 0.62);
       ctx.restore();
     });
 
-    // 6. Cartela fotográfica inferior refinada (más esbelta para no tapar a las personas)
-    const sideMargin = Math.round(frameW * 1.38);
+    // 6. Cartela inferior esbelta con Escudo Oficial del Colegio Británico
+    const sideMargin = Math.round(frameW * 1.32);
     const cardW = outW - sideMargin * 2;
-    const cardH = Math.max(66, Math.round(outH * 0.072));
+    const cardH = Math.max(28, Math.min(Math.round(outH * 0.058), Math.round(outW * 0.125)));
     const cardX = sideMargin;
-    const cardY = outH - frameW - cardH - Math.round(frameW * 0.36);
-    const cardR = Math.round(cardH * 0.24);
+    const cardY = outH - frameW - cardH - Math.max(4, Math.round(frameW * 0.34));
+    const cardR = Math.round(cardH * 0.22);
 
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.52)";
-    ctx.shadowBlur = Math.round(frameW * 0.45);
-    ctx.shadowOffsetY = 4;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.48)";
+    ctx.shadowBlur = Math.max(3, Math.round(frameW * 0.42));
+    ctx.shadowOffsetY = Math.max(1, Math.round(cardH * 0.05));
 
     const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
     cardGrad.addColorStop(0, "rgba(3, 38, 30, 0.90)");
@@ -1849,24 +1889,23 @@ document.addEventListener("DOMContentLoaded", () => {
     borderGrad.addColorStop(0.5, "#fef08a");
     borderGrad.addColorStop(1, "#d97706");
     ctx.strokeStyle = borderGrad;
-    ctx.lineWidth = Math.max(1.8, outW * 0.0028);
+    ctx.lineWidth = Math.max(1.0, outW * 0.0022);
     ctx.beginPath();
     safeRoundRect(ctx, cardX, cardY, cardW, cardH, cardR);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(254, 243, 199, 0.28)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(254, 243, 199, 0.26)";
+    ctx.lineWidth = 0.8;
     ctx.beginPath();
-    safeRoundRect(ctx, cardX + 4, cardY + 4, cardW - 8, cardH - 8, Math.max(4, cardR - 3));
+    safeRoundRect(ctx, cardX + 2.5, cardY + 2.5, cardW - 5, cardH - 5, Math.max(3, cardR - 2));
     ctx.stroke();
 
-    // Pequeño rombo dorado central en el borde superior de la cartela
-    drawWovenDiamond(ctx, cardX + cardW * 0.5, cardY, Math.max(5, cardH * 0.09), Math.max(4, cardH * 0.07), 1);
+    drawWovenDiamond(ctx, cardX + cardW * 0.5, cardY, Math.max(3, cardH * 0.085), Math.max(2.5, cardH * 0.068), 1);
     ctx.restore();
 
-    // Cinta tricolor de la bandera de Santa Cruz (Verde - Blanco - Verde) con extremos redondeados
-    const ribbonW = Math.max(9, Math.round(cardW * 0.017));
-    const ribbonX = cardX + Math.round(cardH * 0.2);
+    // Cinta tricolor de Santa Cruz (Verde - Blanco - Verde)
+    const ribbonW = Math.max(4, Math.round(cardW * 0.015));
+    const ribbonX = cardX + Math.round(cardH * 0.18);
     const ribbonY = cardY + Math.round(cardH * 0.16);
     const ribbonH = cardH - Math.round(cardH * 0.32);
     const segH = ribbonH / 3;
@@ -1882,71 +1921,87 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.fillRect(ribbonX, ribbonY + segH * 2, ribbonW, segH + 1);
     ctx.restore();
     ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 0.8;
     ctx.beginPath();
     safeRoundRect(ctx, ribbonX, ribbonY, ribbonW, ribbonH, ribbonW * 0.35);
     ctx.stroke();
 
+    // Escudo oficial del Colegio Británico en medalla de respaldo luminoso
+    let textStartX = ribbonX + ribbonW + Math.round(cardH * 0.2);
+    if (escudoCrestImg.complete && escudoCrestImg.naturalWidth > 0) {
+      const crestRatio = escudoCrestImg.naturalWidth / escudoCrestImg.naturalHeight;
+      const crestH = Math.round(cardH * 0.74);
+      const crestW = Math.max(10, Math.round(crestH * crestRatio));
+      const padC = Math.max(2, Math.round(cardH * 0.06));
+      const crestX = textStartX;
+      const crestY = cardY + (cardH - crestH) * 0.5;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 251, 235, 0.94)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.lineWidth = Math.max(0.8, outW * 0.0016);
+      ctx.beginPath();
+      safeRoundRect(ctx, crestX - padC, crestY - padC * 0.6, crestW + padC * 2, crestH + padC * 1.2, padC * 1.4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.drawImage(escudoCrestImg, crestX, crestY, crestW, crestH);
+      ctx.restore();
+
+      textStartX = crestX + crestW + padC + Math.round(cardH * 0.16);
+    }
+
     // Flor de Patujú botánica a la derecha de la cartela
-    const patujuSize = Math.round(cardH * 0.45);
-    const patujuX = cardX + cardW - Math.round(cardH * 0.46);
+    const patujuSize = Math.round(cardH * 0.42);
+    const patujuX = cardX + cardW - Math.round(cardH * 0.42);
     const patujuY = cardY + cardH * 0.72;
     drawPatujuMotif(ctx, patujuX, patujuY, patujuSize);
 
-    // Tipografía editorial tradicional del Oriente Boliviano con ligera sombra de lectura
+    // Tipografía editorial proporcional (sin desbordes en pantallas angostas)
     const info = getLegendByTarget(activeTargetIndex);
     const companionLabel =
       companionActive && window.MURAL_AR_CHARACTERS
         ? `Con ${window.MURAL_AR_CHARACTERS.getLabel(companionCharId)} • Mural AR`
         : null;
     const frameTitle = isTargetVisible ? info.titulo : companionLabel || "Mural Leyendas de Santa Cruz";
-    const textX = ribbonX + ribbonW + Math.round(cardH * 0.22);
-    const maxTextW = Math.max(120, patujuX - patujuSize * 0.9 - textX);
-    const titleFontSize = Math.max(16, Math.round(outW * 0.03));
-    const subFontSize = Math.max(11, Math.round(outW * 0.0185));
+    const maxTextW = Math.max(40, patujuX - patujuSize * 0.85 - textStartX);
+    const titleFontSize = Math.max(8, Math.round(Math.min(outW * 0.025, cardH * 0.34)));
+    const subFontSize = Math.max(6, Math.round(titleFontSize * 0.65));
 
     ctx.save();
     ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = 4;
+    ctx.shadowBlur = Math.max(1, Math.round(titleFontSize * 0.2));
     ctx.fillStyle = "#fffbeb";
     ctx.font = `700 ${titleFontSize}px Georgia, "Palatino Linotype", "Times New Roman", serif`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(frameTitle, textX, cardY + cardH * 0.37, maxTextW);
+    ctx.fillText(frameTitle, textStartX, cardY + cardH * 0.36, maxTextW);
 
-    ctx.shadowBlur = 2;
+    ctx.shadowBlur = 1;
     ctx.fillStyle = "#fde68a";
     ctx.font = `600 ${subFontSize}px system-ui, -apple-system, sans-serif`;
     ctx.fillText(
       "Colegio Británico • Santa Cruz • Mural AR",
-      textX,
-      cardY + cardH * 0.71,
+      textStartX,
+      cardY + cardH * 0.72,
       maxTextW
     );
     ctx.restore();
   }
 
-  function stopActiveAnimation(keepMode = false) {
-    if (activeAnimSession) {
-      activeAnimSession.stop();
-      activeAnimSession = null;
-    }
-    if (!keepMode) {
-      activeAnimationStyle = null;
-      if (animatedPreviewCanvas) animatedPreviewCanvas.classList.add("hidden");
-      if (capturedPreview) capturedPreview.classList.remove("hidden");
-    }
+  function resetActiveStyle(keepModalOpen = true) {
+    activeAnimationStyle = null;
+    if (keepModalOpen && capturedPreview) capturedPreview.classList.remove("hidden");
   }
 
   function clearAnimationCaches() {
-    animatedExportCache.forEach((entry) => {
+    styledExportCache.forEach((entry) => {
       if (entry && entry.url) URL.revokeObjectURL(entry.url);
     });
-    animatedExportCache.clear();
+    styledExportCache.clear();
     styledImageCache.clear();
   }
 
-  function setAnimateLoading(show, text = "Creando imagen animada con IA...") {
+  function setAnimateLoading(show, text = "Transformando foto en HD con IA...") {
     if (animateLoadingText) animateLoadingText.textContent = text;
     if (animateLoadingBadge) animateLoadingBadge.classList.toggle("hidden", !show);
     animateStyleButtons.forEach((btn) => {
@@ -1963,7 +2018,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.setAttribute("aria-pressed", String(active));
     });
     if (resetStaticBtn) resetStaticBtn.classList.toggle("hidden", !activeAnimationStyle);
-    downloadBtn.textContent = activeAnimationStyle ? "Descargar Animación" : "Descargar Foto";
+    downloadBtn.textContent = "Descargar Foto HD (JPG)";
   }
 
   function hasAiConsent() {
@@ -2005,9 +2060,34 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  async function renderStyledJpgPreview(styleId) {
+    if (!rawBaseCanvas || !window.MURAL_PHOTO_ANIMATOR) return null;
+    const cached = styledImageCache.get(styleId);
+    if (!cached) return null;
+
+    const cacheKey = `${styleId}|${frameToggleCheckbox.checked}`;
+    let exported = styledExportCache.get(cacheKey);
+    if (!exported) {
+      const res = await window.MURAL_PHOTO_ANIMATOR.renderStyledJpg({
+        sourceCanvas: rawBaseCanvas,
+        styledImage: cached.image,
+        drawFrameFn: frameToggleCheckbox.checked ? drawArtisanalOrienteFrame : null,
+      });
+      const url = URL.createObjectURL(res.blob);
+      exported = { ...res, url };
+      styledExportCache.set(cacheKey, exported);
+    }
+
+    if (capturedPreview && previewModal && !previewModal.classList.contains("hidden")) {
+      capturedPreview.src = exported.url;
+      capturedPreview.classList.remove("hidden");
+    }
+    return exported;
+  }
+
   async function activateAnimatedStyle(styleId) {
     if (!rawBaseCanvas || !window.MURAL_PHOTO_ANIMATOR || isGeneratingAnimation) return;
-    if (activeAnimationStyle === styleId && activeAnimSession) return;
+    if (activeAnimationStyle === styleId && styledImageCache.has(styleId)) return;
 
     const animator = window.MURAL_PHOTO_ANIMATOR;
     const styleInfo = animator.STYLES[styleId];
@@ -2025,46 +2105,29 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     isGeneratingAnimation = true;
-    stopActiveAnimation(true);
     setAnimateLoading(true, `Creando "${styleInfo.label}" con Gemini...`);
 
     try {
-      let cached = styledImageCache.get(styleId);
-      if (!cached) {
+      if (!styledImageCache.has(styleId)) {
         const info = getLegendByTarget(activeTargetIndex);
         const contextTitle = isTargetVisible
           ? info.titulo
           : companionActive && window.MURAL_AR_CHARACTERS
             ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId)
             : "";
-        cached = await animator.requestStyledImage(rawBaseCanvas, styleId, contextTitle);
-        styledImageCache.set(styleId, cached);
+        const resImg = await animator.requestStyledImage(rawBaseCanvas, styleId, contextTitle);
+        styledImageCache.set(styleId, resImg);
       }
 
       if (!rawBaseCanvas || previewModal.classList.contains("hidden")) return;
 
       activeAnimationStyle = styleId;
-      if (capturedPreview) capturedPreview.classList.add("hidden");
-      if (animatedPreviewCanvas) animatedPreviewCanvas.classList.remove("hidden");
-
-      activeAnimSession = animator.createAnimatedSession({
-        canvas: animatedPreviewCanvas,
-        sourceCanvas: rawBaseCanvas,
-        styledImage: cached.image,
-        styleId,
-        getDrawFrameFn: () => (frameToggleCheckbox.checked ? drawArtisanalOrienteFrame : null),
-      });
-      activeAnimSession.start();
+      await renderStyledJpgPreview(styleId);
       syncPreviewAnimationUI();
-      showToast(`Animación "${styleInfo.label}" lista`);
+      showToast(`Foto JPG "${styleInfo.label}" lista`);
     } catch (err) {
-      if (!activeAnimSession) {
-        activeAnimationStyle = null;
-        if (animatedPreviewCanvas) animatedPreviewCanvas.classList.add("hidden");
-        if (capturedPreview) capturedPreview.classList.remove("hidden");
-      }
       syncPreviewAnimationUI();
-      showToast((err && err.message) || "No se pudo animar la imagen; intenta nuevamente", 3500);
+      showToast((err && err.message) || "No se pudo transformar la imagen; intenta nuevamente", 3500);
     } finally {
       isGeneratingAnimation = false;
       setAnimateLoading(false);
@@ -2073,46 +2136,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function getActiveExportAsset() {
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    if (!activeAnimationStyle || !activeAnimSession) {
+    if (!activeAnimationStyle || !styledImageCache.has(activeAnimationStyle)) {
       return lastCapturedBlob && lastCapturedUrl
         ? {
             blob: lastCapturedBlob,
             url: lastCapturedUrl,
             filename: `Mural_Santa_Cruz_AR_${timestamp}.jpg`,
             mimeType: "image/jpeg",
-            isAnimated: false,
+            isStyled: false,
           }
         : null;
     }
 
-    const cacheKey = `${activeAnimationStyle}|${frameToggleCheckbox.checked}`;
-    let cached = animatedExportCache.get(cacheKey);
-    if (!cached) {
-      setAnimateLoading(true, "Preparando video animado...");
-      try {
-        const res = await activeAnimSession.exportBlob();
-        if (!res || !res.blob || !rawBaseCanvas || previewModal.classList.contains("hidden")) return null;
-        const url = URL.createObjectURL(res.blob);
-        cached = { ...res, url };
-        animatedExportCache.set(cacheKey, cached);
-      } finally {
-        setAnimateLoading(false);
-      }
-    }
-
+    const exported = await renderStyledJpgPreview(activeAnimationStyle);
+    if (!exported) return null;
     return {
-      blob: cached.blob,
-      url: cached.url,
-      filename: `Mural_Santa_Cruz_Animado_${activeAnimationStyle}_${timestamp}.${cached.ext}`,
-      mimeType: cached.mimeType,
-      isAnimated: true,
+      blob: exported.blob,
+      url: exported.url,
+      filename: `Mural_Santa_Cruz_${activeAnimationStyle}_${timestamp}.jpg`,
+      mimeType: "image/jpeg",
+      isStyled: true,
     };
   }
 
-  function renderPreviewWithOptionalFrame() {
+  async function renderPreviewWithOptionalFrame() {
     if (!rawBaseCanvas) return;
-    if (activeAnimationStyle && activeAnimSession) {
-      // El canvas animado lee frameToggleCheckbox en tiempo real
+    if (activeAnimationStyle && styledImageCache.has(activeAnimationStyle)) {
+      await renderStyledJpgPreview(activeAnimationStyle);
       syncPreviewAnimationUI();
       return;
     }
@@ -2161,9 +2211,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       },
       "image/jpeg",
-      0.92
+      0.95
     );
   }
+
+  escudoCrestImg.addEventListener("load", () => {
+    styledExportCache.forEach((entry) => {
+      if (entry && entry.url) URL.revokeObjectURL(entry.url);
+    });
+    styledExportCache.clear();
+    if (rawBaseCanvas && previewModal && !previewModal.classList.contains("hidden") && frameToggleCheckbox.checked) {
+      renderPreviewWithOptionalFrame();
+    }
+  });
 
   function captureARPhoto() {
     const webcamVideo = getWebcamVideoElement();
@@ -2196,7 +2256,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     drawCover(ctx, arCanvas, arCanvas.width, arCanvas.height, outW, outH, isElementMirrored(arCanvas));
 
-    stopActiveAnimation();
+    resetActiveStyle();
     clearAnimationCaches();
     rawBaseCanvas = baseCanvas;
     renderPreviewWithOptionalFrame();
@@ -2213,8 +2273,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (resetStaticBtn) {
     resetStaticBtn.addEventListener("click", () => {
-      stopActiveAnimation();
-      syncPreviewAnimationUI();
+      resetActiveStyle();
+      renderPreviewWithOptionalFrame();
+      showToast("Mostrando foto original");
     });
   }
 
@@ -2227,7 +2288,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    showToast(asset.isAnimated ? "Animación guardada en tu dispositivo" : "Foto guardada en tu dispositivo");
+    showToast(asset.isStyled ? "Foto artística JPG guardada" : "Foto JPG guardada en tu dispositivo");
   });
 
   shareBtn.addEventListener("click", async () => {
@@ -2238,8 +2299,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       await navigator.share({
         title: "Mural Leyendas de Santa Cruz AR",
-        text: asset.isAnimated
-          ? "¡Mira mi recuerdo animado con IA del mural del Colegio Británico!"
+        text: asset.isStyled
+          ? "¡Mira mi foto estilo IA del mural del Colegio Británico!"
           : "¡Mira el mural del Colegio Británico en Realidad Aumentada!",
         files: [file],
       });
@@ -2251,7 +2312,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function closePreview() {
-    stopActiveAnimation();
+    resetActiveStyle();
     clearAnimationCaches();
     setAnimateLoading(false);
     previewModal.classList.add("hidden");

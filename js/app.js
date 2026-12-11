@@ -557,6 +557,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const legendPillTitle = document.getElementById("legend-pill-title");
 
   const captureBtn = document.getElementById("capture-btn");
+  const shutterLockIcon = document.getElementById("shutter-lock-icon");
+  const captureCaption = document.getElementById("capture-caption");
   const captureFlash = document.getElementById("capture-flash");
   const toastEl = document.getElementById("toast");
 
@@ -960,6 +962,41 @@ document.addEventListener("DOMContentLoaded", () => {
     if (holoEl) holoEl.setAttribute("visible", String(!!show));
   }
 
+  function isStudentHologramVisible() {
+    const info = getLegendByTarget(activeTargetIndex);
+    if (isTargetVisible && wallShowVideo && info && info.isStackedAlpha) {
+      return true;
+    }
+    return targetEntities.some((el) => {
+      const idx = Number(el.dataset.targetIndex || 0);
+      const item = getLegendByTarget(idx);
+      if (!item || !item.isStackedAlpha) return false;
+      const vidEl = el.querySelector(".ar-video-plane");
+      const objVis = vidEl && vidEl.object3D ? vidEl.object3D.visible : false;
+      const parentVis = el.object3D ? el.object3D.visible : false;
+      return Boolean(vidEl && vidEl.getAttribute("visible") === "true" && objVis && parentVis);
+    });
+  }
+
+  function syncCaptureLockUI() {
+    const locked = isStudentHologramVisible();
+    if (captureBtn) {
+      captureBtn.classList.toggle("is-locked", locked);
+      captureBtn.setAttribute("aria-disabled", String(locked));
+      captureBtn.setAttribute(
+        "aria-label",
+        locked
+          ? "Captura bloqueada mientras se muestra el holograma de un estudiante"
+          : "Tomar fotografía con Realidad Aumentada"
+      );
+    }
+    if (shutterLockIcon) shutterLockIcon.classList.toggle("hidden", !locked);
+    if (captureCaption) {
+      captureCaption.textContent = locked ? "Foto deshabilitada con estudiantes" : "Capturar Foto / Selfie";
+      captureCaption.classList.toggle("is-locked", locked);
+    }
+  }
+
   function syncWallTargetMediaMode(targetEl) {
     if (!targetEl) return;
     const charEl = targetEl.querySelector(".ar-wall-character");
@@ -999,6 +1036,7 @@ document.addEventListener("DOMContentLoaded", () => {
     playPauseBtn.classList.toggle("hidden", !wallShowVideo || !isTargetVisible || !hasWallVideo);
     updateSoundUI();
     resizeVideoPlanesForMetadata();
+    syncCaptureLockUI();
   }
 
   function syncScanningVisibility() {
@@ -1087,6 +1125,12 @@ document.addEventListener("DOMContentLoaded", () => {
     companionActive = !!active;
     if (preferredCharId) companionCharId = preferredCharId;
     if (companionActive) {
+      if (wallShowVideo) {
+        wallShowVideo = false;
+        muralVideo.pause();
+        const activeEl = document.getElementById(`mural-target-${activeTargetIndex}`);
+        if (activeEl) syncWallTargetMediaMode(activeEl);
+      }
       companionNorm.nx = isFrontCamera ? 0.38 : 0.34;
       companionNorm.ny = -0.1;
       applyCompanionTransform();
@@ -1098,6 +1142,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (companionBtn) companionBtn.classList.toggle("active", companionActive);
     syncScanningVisibility();
     syncPoseGuideUI();
+    syncCaptureLockUI();
 
     if (companionActive) {
       liveInfoCard.classList.add("hidden");
@@ -1219,6 +1264,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (activeTargetIndex !== idx) return;
       isTargetVisible = false;
       ensureStudentSpotlight(el, false);
+      const vidEl = el.querySelector(".ar-video-plane");
+      if (vidEl) vidEl.setAttribute("visible", "false");
       syncScanningVisibility();
       if (!companionActive) {
         trackingDot.classList.remove("found");
@@ -1230,6 +1277,7 @@ document.addEventListener("DOMContentLoaded", () => {
       muralVideo.pause();
       updatePlayPauseUI();
       updateSoundUI();
+      syncCaptureLockUI();
     });
   }
 
@@ -1360,6 +1408,7 @@ document.addEventListener("DOMContentLoaded", () => {
       playPauseBtn.classList.add("hidden");
       muralVideo.pause();
       updatePlayPauseUI();
+      syncCaptureLockUI();
 
       // Liberar el sensor físico actual (obligatorio en iOS Safari y Android antes de abrir la otra cámara)
       if (arSystem.controller) {
@@ -2226,6 +2275,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function captureARPhoto() {
+    if (isStudentHologramVisible()) {
+      syncCaptureLockUI();
+      showToast(
+        "No se permiten fotos con los hologramas de estudiantes. Toca «Ver Personaje del Mural».",
+        3800
+      );
+      return;
+    }
+
     const webcamVideo = getWebcamVideoElement();
     const arCanvas = sceneEl.canvas;
 

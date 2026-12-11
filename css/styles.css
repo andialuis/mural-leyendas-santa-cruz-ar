@@ -753,11 +753,35 @@ canvas.a-canvas {
   height: 100%;
   border-radius: 50%;
   background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
 .shutter-btn:active { transform: scale(0.92); }
 .shutter-btn:active .shutter-inner { transform: scale(0.86); background: #e2e8f0; }
+
+.shutter-btn.is-locked {
+  border-color: rgba(248, 113, 113, 0.85);
+  background: rgba(15, 23, 42, 0.65);
+  opacity: 0.78;
+}
+
+.shutter-btn.is-locked .shutter-inner {
+  background: rgba(127, 29, 29, 0.92);
+  color: #fecaca;
+}
+
+.shutter-lock-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.capture-caption.is-locked {
+  color: #fecaca;
+  font-weight: 700;
+}
 
 .capture-caption {
   font-size: 0.72rem;

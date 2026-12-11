@@ -38,7 +38,7 @@
   <script src="./js/ar-characters-3d.js?v=2.14"></script>
   <script src="./js/photo-animator.js?v=2.14"></script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=2.14" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.15" />
 </head>
 <body>
   <main id="ar-main">
@@ -215,9 +215,14 @@
 
       <div class="capture-wrapper">
         <button id="capture-btn" class="shutter-btn" type="button" aria-label="Tomar fotografía con Realidad Aumentada">
-          <span class="shutter-inner"></span>
+          <span class="shutter-inner">
+            <svg id="shutter-lock-icon" class="shutter-lock-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </span>
         </button>
-        <span class="capture-caption">Capturar Foto / Selfie</span>
+        <span id="capture-caption" class="capture-caption">Capturar Foto / Selfie</span>
       </div>
     </footer>
   </div>
@@ -577,6 +582,6 @@
   </a-scene>
   </main>
 
-  <script src="./js/app.js?v=2.14"></script>
+  <script src="./js/app.js?v=2.15"></script>
 </body>
 </html>

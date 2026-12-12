@@ -776,7 +776,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (info && info.videoSrc) {
         if (muralVideo.dataset.activeTarget !== String(idx)) {
           muralVideo.dataset.activeTarget = String(idx);
-          muralVideo.src = info.videoSrc;
+          muralVideo.src = info.videoSrc.includes("?") ? info.videoSrc : `${info.videoSrc}?v=2.17`;
           muralVideo.load();
         }
         if (wallShowVideo) {

@@ -1,5 +1,5 @@
 /**
- * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.20)
+ * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.21)
  * - Utilidades compartidas (safeRoundRect, isHierarchyVisible, VideoTexture cache, prefersReducedMotion)
  * - Shader GLSL: stacked-alpha (holograma + teletransporte 2D con reloj autónomo desacoplado)
  * - Componentes 3D: mural-aura (textura compartida), holo-projector y ar-plaque (carga diferida en VRAM)

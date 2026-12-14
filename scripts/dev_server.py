@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Servidor HTTP local multihilo con tipos MIME explícitos para desarrollo WebAR y Service Worker (v2.20).
+Servidor HTTP local multihilo con tipos MIME explícitos para desarrollo WebAR y Service Worker (v2.21).
 Evita el bug de Windows donde HKEY_CLASSES_ROOT\\.js asigna Content-Type 'text/plain' y bloquea sw.js,
 y escucha exclusivamente en 127.0.0.1 por seguridad en redes Wi-Fi compartidas.
 """
@@ -47,7 +47,7 @@ def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
     host = "127.0.0.1"
     with ThreadingLocalServer((host, port), MuralARRequestHandler) as httpd:
-        print(f"Servidor Mural AR v2.20 activo en http://{host}:{port}/ (MIME JS/PWA verificado)")
+        print(f"Servidor Mural AR v2.21 activo en http://{host}:{port}/ (MIME JS/PWA verificado)")
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

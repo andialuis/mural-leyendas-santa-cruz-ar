@@ -8,7 +8,7 @@
 
   const escudoCrestImg = new Image();
   escudoCrestImg.crossOrigin = "anonymous";
-  escudoCrestImg.src = "./assets/escudo-cb.png?v=2.20";
+  escudoCrestImg.src = "./assets/escudo-cb.png?v=2.21";
 
   function safeRoundRect(ctx, x, y, w, h, r) {
     if (window.MURAL_AR_UTILS && typeof window.MURAL_AR_UTILS.safeRoundRect === "function") {

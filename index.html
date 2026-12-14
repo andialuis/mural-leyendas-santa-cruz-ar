@@ -20,7 +20,7 @@
   <meta property="og:description" content="Enfoca los murales de nuestro muro con tu celular y mira lo que está pasando. No creas todo lo que dicen las redes: ven a verlo por ti." />
   <meta property="og:url" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/" />
   <link rel="canonical" href="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/" />
-  <meta property="og:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.20" />
+  <meta property="og:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.21" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -28,9 +28,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Dicen que afuera del Británico pasan cosas… 👀" />
   <meta name="twitter:description" content="Enfoca los murales de nuestro muro con tu celular. Ven a verlo por ti." />
-  <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.20" />
-  <link rel="manifest" href="./manifest.webmanifest?v=2.20" />
-  <link rel="apple-touch-icon" href="./assets/icon-192.png?v=2.20" />
+  <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.21" />
+  <link rel="manifest" href="./manifest.webmanifest?v=2.21" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png?v=2.21" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -40,13 +40,13 @@
   <!-- A-Frame 1.5.0 y MindAR 1.2.5 alojados localmente (100% Gratuito y Open Source) -->
   <script src="./js/vendor/aframe.min.js?v=1.5.0"></script>
   <script src="./js/vendor/mindar-image-aframe.prod.js?v=1.2.5"></script>
-  <script src="./js/leyendas-data.js?v=2.20"></script>
-  <script src="./js/ar-components.js?v=2.20"></script>
-  <script src="./js/ar-characters-3d.js?v=2.20"></script>
-  <script src="./js/frame-renderer.js?v=2.20"></script>
-  <script src="./js/photo-animator.js?v=2.20"></script>
+  <script src="./js/leyendas-data.js?v=2.21"></script>
+  <script src="./js/ar-components.js?v=2.21"></script>
+  <script src="./js/ar-characters-3d.js?v=2.21"></script>
+  <script src="./js/frame-renderer.js?v=2.21"></script>
+  <script src="./js/photo-animator.js?v=2.21"></script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=2.20" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.21" />
 </head>
 <body>
   <main id="ar-main">
@@ -69,6 +69,13 @@
       <div class="overlay-actions">
         <button id="retry-btn" class="btn btn-primary hidden" type="button">Reintentar Cámara</button>
         <button id="open-catalog-fallback" class="btn btn-ghost hidden" type="button">Explorar las 21 Obras sin Cámara</button>
+        <a
+          id="directions-fallback-link"
+          class="btn btn-ghost btn-link-center hidden"
+          href="https://www.google.com/maps/dir/?api=1&amp;destination=-17.763312,-63.173242"
+          target="_blank"
+          rel="noopener noreferrer"
+        >📍 Cómo llegar al Mural (Google Maps)</a>
       </div>
     </div>
   </div>
@@ -280,6 +287,28 @@
           Posar en 3D con esta obra
         </button>
 
+        <section class="info-block location-card" aria-label="Ubicación y cómo llegar al mural">
+          <div class="location-card-head">
+            <h3>📍 ¿Cómo llegar al muro?</h3>
+            <span id="geo-distance-badge" class="geo-distance-badge hidden" aria-live="polite"></span>
+          </div>
+          <p class="location-address">
+            <strong>Colegio Británico</strong> • Av. Los Cusis #2125 (entre Av. Beni y Av. Alemania), Zona Norte, Santa Cruz de la Sierra.
+          </p>
+          <div class="location-actions">
+            <a
+              id="open-maps-link"
+              class="chip-action chip-primary location-link"
+              href="https://www.google.com/maps/dir/?api=1&amp;destination=-17.763312,-63.173242"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Abrir ruta en Google Maps</a>
+            <button id="locate-distance-btn" class="chip-action chip-secondary" type="button">
+              Ver mi distancia (GPS)
+            </button>
+          </div>
+        </section>
+
         <section class="info-block info-meaning">
           <h3>¿Qué representa esta imagen?</h3>
           <p id="drawer-meaning"></p>
@@ -369,7 +398,7 @@
   <!-- Escena A-Frame + MindAR (preserveDrawingBuffer: true garantizado en WebGL vía ar-components.js) -->
   <a-scene
     id="ar-scene"
-    mindar-image="imageTargetSrc: ./assets/targets.mind?v=2.20; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
+    mindar-image="imageTargetSrc: ./assets/targets.mind?v=2.21; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
     renderer="colorManagement: true; antialias: true; alpha: true;"
     vr-mode-ui="enabled: false"
@@ -380,7 +409,7 @@
       <!-- Atributos obligatorios para iOS Safari y Android Chrome (preload=none evita descarga en arranque) -->
       <video
         id="mural-video"
-        src="./assets/videos/alpha/target_0_alpha.mp4?v=2.20"
+        src="./assets/videos/alpha/target_0_alpha.mp4?v=2.21"
         data-active-target="0"
         preload="none"
         loop
@@ -602,6 +631,6 @@
   </a-scene>
   </main>
 
-  <script src="./js/app.js?v=2.20"></script>
+  <script src="./js/app.js?v=2.21"></script>
 </body>
 </html>

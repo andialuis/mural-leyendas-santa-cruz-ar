@@ -7,10 +7,13 @@ document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 
   const CONFIG = Object.freeze({
-    appVersion: "2.20",
+    appVersion: "2.21",
     abacusEndpoint: "https://abacus.jasoncameron.dev",
     abacusNamespace: "colegio-britanico-scz/mural-leyendas-ar",
-    targetsMindUrl: "./assets/targets.mind?v=2.20",
+    targetsMindUrl: "./assets/targets.mind?v=2.21",
+    muralLat: -17.763312,
+    muralLng: -63.173242,
+    muralMapsUrl: "https://www.google.com/maps/dir/?api=1&destination=-17.763312,-63.173242",
     maxCaptureDpr: 2,
     jpegQuality: 0.95,
     scaleMin: 0.55,
@@ -53,6 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const loadingProgressFill = document.getElementById("loading-progress-fill");
   const retryBtn = document.getElementById("retry-btn");
   const openCatalogFallback = document.getElementById("open-catalog-fallback");
+  const directionsFallbackLink = document.getElementById("directions-fallback-link");
 
   const scanningOverlay = document.getElementById("scanning-overlay");
   const trackingDot = document.getElementById("tracking-dot");
@@ -118,6 +122,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const drawerImage = document.getElementById("drawer-image");
   const drawerArBadge = document.getElementById("drawer-ar-badge");
   const drawerPoseBtn = document.getElementById("drawer-pose-btn");
+  const openMapsLink = document.getElementById("open-maps-link");
+  const locateDistanceBtn = document.getElementById("locate-distance-btn");
+  const geoDistanceBadge = document.getElementById("geo-distance-badge");
   const drawerMeaning = document.getElementById("drawer-meaning");
   const drawerSummary = document.getElementById("drawer-summary");
   const drawerAuthors = document.getElementById("drawer-authors");
@@ -422,6 +429,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "Asegúrate de usar HTTPS y otorgar permiso de cámara. Mientras tanto, puedes explorar las 21 obras y posar sus personajes en el Estudio Virtual 3D.";
     retryBtn.classList.remove("hidden");
     openCatalogFallback.classList.remove("hidden");
+    if (directionsFallbackLink) directionsFallbackLink.classList.remove("hidden");
     syncScanningVisibility();
   });
 
@@ -1395,6 +1403,62 @@ document.addEventListener("DOMContentLoaded", () => {
         ? window.MURAL_AR_CHARACTERS.getLabel(charId)
         : "Personaje 2.5D";
       showToast(`Posando con ${label} en 3D`);
+    });
+  }
+
+  function computeHaversineMeters(lat1, lon1, lat2, lon2) {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  if (locateDistanceBtn) {
+    locateDistanceBtn.addEventListener("click", () => {
+      if (!("geolocation" in navigator)) {
+        showToast("Tu navegador no soporta GPS; usa «Abrir ruta en Google Maps»");
+        return;
+      }
+      locateDistanceBtn.disabled = true;
+      locateDistanceBtn.textContent = "Ubicando GPS...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          locateDistanceBtn.disabled = false;
+          locateDistanceBtn.textContent = "Actualizar distancia";
+          const uLat = pos.coords.latitude;
+          const uLng = pos.coords.longitude;
+          const meters = computeHaversineMeters(uLat, uLng, CONFIG.muralLat, CONFIG.muralLng);
+          let badgeText = "";
+          if (meters <= 90) {
+            badgeText = `¡Estás junto al muro! (~${Math.max(5, Math.round(meters))} m)`;
+            showToast("¡Ya estás frente al mural del Colegio Británico!");
+          } else if (meters < 1000) {
+            badgeText = `A ~${Math.round(meters / 10) * 10} m del mural`;
+            showToast(`${badgeText} • Toca «Abrir ruta en Google Maps»`);
+          } else {
+            const km = (meters / 1000).toFixed(1).replace(".", ",");
+            badgeText = `A ${km} km del mural`;
+            showToast(`Estás a ${km} km del mural del Colegio Británico`);
+          }
+          if (geoDistanceBadge) {
+            geoDistanceBadge.textContent = badgeText;
+            geoDistanceBadge.classList.remove("hidden");
+          }
+          const directRoute = `https://www.google.com/maps/dir/?api=1&origin=${uLat.toFixed(6)},${uLng.toFixed(6)}&destination=${CONFIG.muralLat},${CONFIG.muralLng}&travelmode=driving`;
+          if (openMapsLink) openMapsLink.href = directRoute;
+          if (directionsFallbackLink) directionsFallbackLink.href = directRoute;
+        },
+        () => {
+          locateDistanceBtn.disabled = false;
+          locateDistanceBtn.textContent = "Ver mi distancia (GPS)";
+          showToast("Permiso de ubicación no otorgado; abre la ruta directo en Google Maps", 3400);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
     });
   }
 

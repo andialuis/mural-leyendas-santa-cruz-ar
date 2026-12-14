@@ -1,5 +1,5 @@
 /**
- * Motor 2.5D de Personajes Reales del Mural (Three.js + A-Frame) — v2.20
+ * Motor 2.5D de Personajes Reales del Mural (Three.js + A-Frame) — v2.21
  * - Prioriza WebP nativo en iOS Safari, Android Chrome y escritorio con fallback automático a PNG (ahorra ~8.3 MB en iPhone)
  * - Carga diferida bajo demanda al mostrarse el target o el Estudio Selfie (0 descargas bloqueantes en arranque)
  * - Geometrías auxiliares compartidas (chispas y pedestal) y soporte de prefers-reduced-motion

@@ -8,7 +8,7 @@
 2. Mantén el proyecto **100% libre de compilación obligatoria y sin dependencias externas de pago**.
 3. Respeta la modularidad actual en `js/`:
    - `leyendas-data.js`: catálogo cultural de las 21 obras (`targetIndex: 0..20`).
-   - `ar-components.js`: shaders GLSL (`stacked-alpha`, `chromakey`), partículas (`mural-aura`), proyector (`holo-projector`) y placas (`ar-plaque`).
+   - `ar-components.js`: parche `preserveDrawingBuffer`, shader GLSL (`stacked-alpha`), partículas (`mural-aura`), proyector (`holo-projector`) y placas (`ar-plaque`).
    - `ar-characters-3d.js`: deformación 2.5D de los 22 recortes reales del mural (`assets/personajes_webp/`).
    - `frame-renderer.js`: marco conmemorativo Canvas 2D y escudo del Colegio Británico.
    - `photo-animator.js`: comunicación con el proxy seguro Cloudflare Worker y exportación JPG HD (`0.95`).

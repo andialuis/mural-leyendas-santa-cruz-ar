@@ -6,6 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#064e3b" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' blob: data: https://mural-gemini-animator.colegio-britanico-ar.workers.dev https://abacus.jasoncameron.dev; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';"
+  />
   <title>Mural AR • Leyendas de Santa Cruz | Colegio Británico</title>
   <meta name="description" content="Escanea el mural del Colegio Británico y vive las 21 obras y leyendas de Santa Cruz en Realidad Aumentada, personajes 2.5D y hologramas." />
   <meta property="og:type" content="website" />
@@ -15,7 +19,7 @@
   <meta property="og:description" content="Enfoca los murales de nuestro muro con tu celular y mira lo que está pasando. No creas todo lo que dicen las redes: ven a verlo por ti." />
   <meta property="og:url" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/" />
   <link rel="canonical" href="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/" />
-  <meta property="og:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.17" />
+  <meta property="og:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.18" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -23,9 +27,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Dicen que afuera del Británico pasan cosas… 👀" />
   <meta name="twitter:description" content="Enfoca los murales de nuestro muro con tu celular. Ven a verlo por ti." />
-  <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.17" />
-  <link rel="manifest" href="./manifest.webmanifest?v=2.17" />
-  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.18" />
+  <link rel="manifest" href="./manifest.webmanifest?v=2.18" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png?v=2.18" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -35,13 +39,13 @@
   <!-- A-Frame 1.5.0 y MindAR 1.2.5 alojados localmente (100% Gratuito y Open Source) -->
   <script src="./js/vendor/aframe.min.js?v=1.5.0"></script>
   <script src="./js/vendor/mindar-image-aframe.prod.js?v=1.2.5"></script>
-  <script src="./js/leyendas-data.js?v=2.17"></script>
-  <script src="./js/ar-components.js?v=2.17"></script>
-  <script src="./js/ar-characters-3d.js?v=2.17"></script>
-  <script src="./js/frame-renderer.js?v=2.17"></script>
-  <script src="./js/photo-animator.js?v=2.17"></script>
+  <script src="./js/leyendas-data.js?v=2.18"></script>
+  <script src="./js/ar-components.js?v=2.18"></script>
+  <script src="./js/ar-characters-3d.js?v=2.18"></script>
+  <script src="./js/frame-renderer.js?v=2.18"></script>
+  <script src="./js/photo-animator.js?v=2.18"></script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=2.17" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.18" />
 </head>
 <body>
   <main id="ar-main">
@@ -85,17 +89,17 @@
 
       <div class="top-actions">
         <button id="play-pause-btn" class="icon-btn hidden" type="button" aria-label="Pausar o reanudar animación" title="Pausar/Reanudar">
-          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor">
+          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <rect x="6" y="4" width="4" height="16" rx="1"></rect>
             <rect x="14" y="4" width="4" height="16" rx="1"></rect>
           </svg>
-          <svg id="icon-play" class="hidden" viewBox="0 0 24 24" fill="currentColor">
+          <svg id="icon-play" class="hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <polygon points="6 4 20 12 6 20 6 4"></polygon>
           </svg>
         </button>
 
         <button id="sound-btn" class="icon-btn" type="button" aria-label="Activar o silenciar sonido" title="Sonido">
-          <svg id="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <line x1="23" y1="9" x2="17" y2="15"></line>
             <line x1="17" y1="9" x2="23" y2="15"></line>
@@ -106,16 +110,16 @@
         </button>
 
         <button id="companion-btn" class="icon-btn" type="button" aria-label="Invocar personaje del mural para foto o selfie" title="Personaje 2.5D del Mural">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 2l8 4.5v11L12 22l-8-4.5v-11L12 2z"></path>
             <polyline points="4 6.5 12 11 20 6.5"></polyline>
             <line x1="12" y1="22" x2="12" y2="11"></line>
           </svg>
-          <span class="btn-badge btn-badge-emerald">AR</span>
+          <span class="btn-badge btn-badge-emerald" aria-hidden="true">AR</span>
         </button>
 
         <button id="switch-cam-btn" class="icon-btn" type="button" aria-label="Cambiar cámara frontal o trasera" title="Cambiar cámara">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
             <path d="M9 13a3 3 0 0 0 5.5 1.7"></path>
             <path d="M15 13a3 3 0 0 0-5.5-1.7"></path>
@@ -124,11 +128,11 @@
         </button>
 
         <button id="catalog-btn" class="icon-btn icon-btn-highlight" type="button" aria-label="Museo interactivo de las 21 obras" title="Explorar 21 Obras">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
           </svg>
-          <span class="btn-badge">21</span>
+          <span class="btn-badge" aria-hidden="true">21</span>
         </button>
       </div>
     </header>
@@ -234,7 +238,7 @@
   <aside id="story-drawer" class="story-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <div class="drawer-panel">
-      <div class="drawer-handle"></div>
+      <div class="drawer-handle" aria-hidden="true"></div>
       <div class="drawer-header">
         <div>
           <span class="drawer-category" id="drawer-category">Leyenda Tradicional</span>
@@ -244,16 +248,16 @@
       </div>
 
       <!-- Filtros por Categoría -->
-      <div id="category-filters" class="category-filters" aria-label="Filtrar obras por categoría">
-        <button class="filter-chip active" data-group="Todas" type="button">Todas (21)</button>
-        <button class="filter-chip" data-group="Leyendas" type="button">Leyendas (9)</button>
-        <button class="filter-chip" data-group="Monumentos" type="button">Monumentos (3)</button>
-        <button class="filter-chip" data-group="Símbolos y Tradición" type="button">Símbolos (6)</button>
-        <button class="filter-chip" data-group="Flora y Fauna" type="button">Flora y Fauna (3)</button>
+      <div id="category-filters" class="category-filters" role="group" aria-label="Filtrar obras por categoría">
+        <button class="filter-chip active" data-group="Todas" type="button" aria-pressed="true">Todas (21)</button>
+        <button class="filter-chip" data-group="Leyendas" type="button" aria-pressed="false">Leyendas (9)</button>
+        <button class="filter-chip" data-group="Monumentos" type="button" aria-pressed="false">Monumentos (3)</button>
+        <button class="filter-chip" data-group="Símbolos y Tradición" type="button" aria-pressed="false">Símbolos (6)</button>
+        <button class="filter-chip" data-group="Flora y Fauna" type="button" aria-pressed="false">Flora y Fauna (3)</button>
       </div>
 
       <!-- Selector horizontal de obras filtradas -->
-      <div id="legend-tabs" class="legend-tabs" aria-label="Obras del mural"></div>
+      <div id="legend-tabs" class="legend-tabs" role="group" aria-label="Obras del mural"></div>
 
       <div class="drawer-body">
         <div class="drawer-hero">
@@ -262,12 +266,12 @@
         </div>
 
         <section class="info-block info-meaning">
-          <h4>¿Qué representa esta imagen?</h4>
+          <h3>¿Qué representa esta imagen?</h3>
           <p id="drawer-meaning"></p>
         </section>
 
         <section class="info-block">
-          <h4>Historia y Leyenda</h4>
+          <h3>Historia y Leyenda</h3>
           <p id="drawer-summary"></p>
         </section>
 
@@ -347,12 +351,12 @@
     </div>
   </div>
 
-  <!-- Escena A-Frame + MindAR con preserveDrawingBuffer: true obligatorio -->
+  <!-- Escena A-Frame + MindAR con preserveDrawingBuffer: true obligatorio (separador ';') -->
   <a-scene
     id="ar-scene"
     mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
-    renderer="colorManagement: true, preserveDrawingBuffer: true, antialias: true, alpha: true"
+    renderer="colorManagement: true; preserveDrawingBuffer: true; antialias: true; alpha: true;"
     vr-mode-ui="enabled: false"
     xr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
@@ -361,7 +365,7 @@
       <!-- Atributos obligatorios para iOS Safari y Android Chrome -->
       <video
         id="mural-video"
-        src="./assets/videos/alpha/target_0_alpha.mp4"
+        src="./assets/videos/alpha/target_0_alpha.mp4?v=2.18"
         data-active-target="0"
         preload="metadata"
         loop
@@ -399,7 +403,6 @@
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.24; transparent: true"></a-plane>
         <a-entity class="ar-wall-character" ar-character-3d="character: viudita; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
-        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: La Viudita; tag: LEYENDA URBANA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
@@ -419,7 +422,6 @@
       <a-entity class="ar-stage" scale="0.01 0.01 0.01">
         <a-plane class="ar-glow-frame" position="0 0 -0.01" width="1.05" height="1.05" material="shader: flat; color: #fbbf24; opacity: 0.25; transparent: true"></a-plane>
         <a-entity class="ar-wall-character" ar-character-3d="character: duende; scaleFactor: 1.06" position="0 -0.04 0.30"></a-entity>
-        <a-video class="ar-video-plane" visible="false" src="#mural-video" position="0 0 0.03" width="0.90" height="1.15" material="shader: flat; transparent: true; alphaTest: 0.02"></a-video>
         <a-plane class="ar-plaque" ar-plaque="title: El Duende; tag: LEYENDA FOLCLÓRICA" position="0 0.70 0.14" width="1.02" height="0.24" material="shader: flat; transparent: true" animation="property: position; from: 0 0.70 0.14; to: 0 0.75 0.17; dir: alternate; dur: 2400; easing: easeInOutSine; loop: true"></a-plane>
         <a-entity mural-aura="count: 42"></a-entity>
       </a-entity>
@@ -585,6 +587,6 @@
   </a-scene>
   </main>
 
-  <script src="./js/app.js?v=2.17"></script>
+  <script src="./js/app.js?v=2.18"></script>
 </body>
 </html>

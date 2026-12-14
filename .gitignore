@@ -12,7 +12,10 @@ playwright-report/
 test-results/
 .cache/
 
-# Local secrets & generated print artifacts
+# Local secrets & Cloudflare Wrangler state
 .env
 .env.*
+.dev.vars
+.dev.vars.*
+.wrangler/
 QR_Mural_AR.png

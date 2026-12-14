@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#064e3b" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';"
+  />
   <title>Privacidad y créditos • Mural AR Leyendas de Santa Cruz</title>
   <link rel="canonical" href="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/privacidad.html" />
   <meta name="description" content="Qué datos usa el Mural AR del Colegio Británico, cómo se tratan las fotos y quiénes crearon la obra." />
@@ -19,10 +23,12 @@
     }
     main { max-width: 720px; margin: 0 auto; padding: 24px 18px 56px; }
     a { color: #67e8f9; }
+    a:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; border-radius: 4px; }
     h1 { font-size: 1.5rem; margin: 8px 0 4px; }
     h2 { font-size: 1.08rem; margin: 28px 0 6px; color: #fde68a; }
     p, li { color: #e2e8f0; font-size: 0.96rem; }
-    .back { display: inline-block; margin-bottom: 8px; font-weight: 600; }
+    code { background: rgba(15, 23, 42, 0.85); padding: 1px 5px; border-radius: 5px; font-size: 0.86rem; color: #a7f3d0; }
+    .back { display: inline-block; margin-bottom: 8px; font-weight: 600; min-height: 32px; }
     .box {
       margin-top: 14px;
       padding: 12px 14px;
@@ -39,13 +45,14 @@
   <main>
     <a class="back" href="./index.html">&larr; Volver al Mural AR</a>
     <h1>Privacidad y créditos</h1>
-    <p>Mural AR Leyendas de Santa Cruz es un proyecto escolar del <strong>Colegio Británico</strong> (Santa Cruz de la Sierra, Bolivia). Esta página explica, en pocas palabras, qué hace la aplicación con tus datos.</p>
+    <p>Mural AR Leyendas de Santa Cruz es un proyecto educativo y cultural del <strong>Colegio Británico</strong> (Santa Cruz de la Sierra, Bolivia). Esta página explica con transparencia qué datos utiliza la aplicación y cómo protege a los estudiantes y visitantes.</p>
 
     <h2>Qué se queda en tu teléfono</h2>
     <ul>
-      <li>La imagen de tu <strong>cámara</strong> se procesa solo en tu dispositivo para reconocer el mural. No se envía a ningún servidor.</li>
-      <li>Las <strong>fotos</strong> que tomas se crean en tu dispositivo. Solo salen de él si tú las descargas o las compartes. Por privacidad, la captura de fotos está bloqueada mientras se muestra el holograma de los estudiantes.</li>
-      <li>Se guardan en tu navegador dos datos pequeños: el número de visitas que viste y, si lo aceptas, que ya leíste el aviso de animación con IA.</li>
+      <li>La imagen en vivo de tu <strong>cámara</strong> se procesa únicamente dentro de tu dispositivo para reconocer las 21 obras del mural. Nunca se transmite ni graba en servidores.</li>
+      <li>Las <strong>fotos</strong> que tomas se componen en tu propio teléfono. Solo salen de él si tú decides descargarlas, compartirlas o transformarlas con IA. En cumplimiento de la protección a estudiantes menores de edad (Ley N.º 548 de Bolivia), el botón de captura se bloquea automáticamente mientras se proyecta un holograma estudiantil.</li>
+      <li>El navegador guarda únicamente <strong>cuatro claves técnicas mínimas</strong> sin datos personales:
+        <code>mural_ar_local_visits</code> (respaldo local del contador de visitas) y <code>mural_ai_consent</code> (constancia de que aceptaste el aviso informativo de IA) en <code>localStorage</code>; más <code>mural_ar_session_counted</code> y <code>mural_ar_skip_hit</code> en <code>sessionStorage</code> para evitar contar dos veces una misma visita al recargar la página.</li>
     </ul>
 
     <h2>Qué se envía fuera de tu teléfono</h2>
@@ -53,33 +60,33 @@
       <thead><tr><th>Cuándo</th><th>Qué se envía</th><th>A quién</th></tr></thead>
       <tbody>
         <tr>
-          <td>Al abrir la app</td>
-          <td>Una petición de visita al contador (sin foto ni nombre).</td>
-          <td>Servicio de contador Abacus. Como en cualquier sitio web, ese servicio recibe tu dirección IP.</td>
+          <td>Al abrir la app (una vez por sesión)</td>
+          <td>Una petición anónima de incremento/lectura del contador global (sin fotos ni identificadores personales).</td>
+          <td>Servicio público de conteo Abacus (<code>abacus.jasoncameron.dev</code>). Como cualquier petición HTTP en Internet, el servidor receptor ve la dirección IP de conexión.</td>
         </tr>
         <tr>
-          <td>Solo si pulsas <strong>Mural Cruceño</strong>, <strong>Leyenda Mágica</strong> o <strong>Animación 3D Pixar</strong></td>
-          <td>La foto que tomaste, reducida de tamaño, y el título de la obra.</td>
-          <td>Un servidor intermedio de Cloudflare, que la reenvía a la API de Google Gemini para generar la imagen. La aplicación pide a Google que no guarde la interacción; el tratamiento por Google se rige por sus propios términos.</td>
+          <td>Solo si pulsas <strong>Mural Cruceño</strong>, <strong>Leyenda Mágica</strong> o <strong>Animación 3D Pixar</strong> y aceptas el aviso previo</td>
+          <td>La fotografía capturada (redimensionada hasta 1024 px en JPEG) y el nombre de la obra del mural seleccionada.</td>
+          <td>Proxy institucional en Cloudflare Workers, que valida límites de cuota y reenvía la imagen a la API oficial de Google Gemini solicitando no almacenar la interacción.</td>
         </tr>
       </tbody>
     </table>
     <div class="box">
-      <p>El servidor intermedio no guarda tu foto. Solo registra el estilo elegido, si funcionó o falló, y un contador para limitar abusos (por dirección IP, durante unos minutos).</p>
+      <p>El proxy en Cloudflare Workers no almacena ninguna fotografía. Solo aplica límites temporales de uso justo por subred/IP y tope diario global para proteger la cuota educativa del proyecto.</p>
     </div>
 
-    <h2>Recomendación para menores</h2>
-    <p>Si eres menor de edad, usa la opción de animar fotos con el permiso de tu madre, padre o tutor. Si prefieres no enviar tu foto, no pulses ninguno de los tres botones de animación: el resto de la aplicación funciona igual.</p>
+    <h2>Recomendación para menores de edad</h2>
+    <p>Si eres menor de edad, utiliza la opción de transformación artística con IA únicamente con autorización de tu madre, padre o tutor. Todo el recorrido de Realidad Aumentada, Museo de las 21 Obras y Estudio Selfie 2.5D funciona al 100 % en tu dispositivo sin enviar imágenes.</p>
 
-    <h2>Créditos</h2>
+    <h2>Créditos y propiedad intelectual</h2>
     <ul>
-      <li><strong>Mural:</strong> pintado por estudiantes del Colegio Británico con historias y leyendas de Santa Cruz.</li>
-      <li><strong>Realidad aumentada:</strong> A-Frame, MindAR y Three.js (software libre).</li>
-      <li><strong>Animaciones de fotos:</strong> Google Gemini, a través de Cloudflare Workers.</li>
+      <li><strong>Obras pictóricas y presentaciones:</strong> creadas por estudiantes del Colegio Británico (Santa Cruz de la Sierra).</li>
+      <li><strong>Motor WebAR Open Source:</strong> A-Frame 1.5.0, MindAR 1.2.5 y Three.js (código fuente de la app bajo licencia MIT; videos estudiantiles, obras artísticas y escudo institucional con derechos reservados bajo protección educativa y Ley N.º 548).</li>
+      <li><strong>Transformación artística opcional:</strong> Google Gemini API a través de Cloudflare Workers.</li>
     </ul>
 
-    <h2>Retirar una imagen</h2>
-    <p>Si apareces en una foto o video del mural y quieres que se retire, o si eres madre, padre o tutor de un estudiante, comunícate con el Colegio Británico y se retirará de la aplicación.</p>
+    <h2>Solicitud de retiro de imagen o contacto</h2>
+    <p>Si eres estudiante, madre, padre o tutor y deseas solicitar la modificación o el retiro inmediato de cualquier material audiovisual o mención en la aplicación, comunícate con la Dirección del <strong>Colegio Británico (Santa Cruz de la Sierra, Bolivia)</strong> para su atención prioritaria.</p>
   </main>
 </body>
 </html>

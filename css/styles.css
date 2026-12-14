@@ -68,10 +68,19 @@ a-scene {
   position: fixed !important;
   inset: 0;
   width: 100vw !important;
+  height: 100vh !important;
   height: 100dvh !important;
   background: transparent !important;
   z-index: 1;
   touch-action: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 canvas.a-canvas {
@@ -527,8 +536,13 @@ canvas.a-canvas {
 }
 
 .mini-close-btn {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   border: none;
   background: rgba(255, 255, 255, 0.14);
@@ -565,7 +579,11 @@ canvas.a-canvas {
 }
 
 .chip-action {
-  padding: 5px 10px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
   border-radius: 999px;
   border: none;
   font-size: 0.72rem;
@@ -624,8 +642,10 @@ canvas.a-canvas {
 }
 
 .mini-tool-btn {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.1);
@@ -806,6 +826,7 @@ canvas.a-canvas {
   inset: 0;
   background: rgba(2, 6, 23, 0.7);
   backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 
 .drawer-panel {
@@ -813,6 +834,7 @@ canvas.a-canvas {
   z-index: 1;
   width: 100%;
   max-width: 540px;
+  max-height: 88vh;
   max-height: 88dvh;
   background: var(--bg-panel);
   border-top: 1px solid var(--border-glass);
@@ -963,6 +985,7 @@ canvas.a-canvas {
   border-color: rgba(16, 185, 129, 0.28);
 }
 
+.info-block h3,
 .info-block h4 {
   margin: 0 0 4px;
   font-size: 0.76rem;
@@ -1104,6 +1127,7 @@ canvas.a-canvas {
 .preview-card {
   width: 100%;
   max-width: 440px;
+  max-height: 92vh;
   max-height: 92dvh;
   overflow-y: auto;
   background: #0f172a;
@@ -1121,8 +1145,13 @@ canvas.a-canvas {
 
 .close-btn {
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   border: none;
   background: rgba(255, 255, 255, 0.1);
@@ -1144,9 +1173,9 @@ canvas.a-canvas {
   overflow: hidden;
 }
 
-.preview-image-wrap img,
-.preview-image-wrap canvas {
+.preview-image-wrap img {
   max-width: 100%;
+  max-height: 44vh;
   max-height: 44dvh;
   object-fit: contain;
   display: block;
@@ -1204,7 +1233,8 @@ canvas.a-canvas {
 }
 
 .animate-reset-btn {
-  padding: 4px 9px;
+  min-height: 28px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.08);
@@ -1253,12 +1283,13 @@ canvas.a-canvas {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 36px;
   font-size: 0.84rem;
   color: var(--text-muted);
   cursor: pointer;
 }
 
-.frame-toggle input { width: 17px; height: 17px; accent-color: var(--accent); }
+.frame-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 .preview-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 
 .btn {
@@ -1404,8 +1435,8 @@ canvas.a-canvas {
   }
 
   .visit-pill {
-    min-height: 26px;
-    padding: 3px 9px;
+    min-height: 28px;
+    padding: 4px 10px;
     font-size: 0.67rem;
     gap: 5px;
   }
@@ -1459,7 +1490,8 @@ canvas.a-canvas {
   }
 
   .chip-action {
-    padding: 4px 9px;
+    min-height: 28px;
+    padding: 4px 10px;
     font-size: 0.69rem;
   }
 
@@ -1546,10 +1578,16 @@ canvas.a-canvas {
 @media (prefers-reduced-motion: reduce) {
   .scan-line,
   .spinner,
+  .mini-spinner,
   .eq-bars span,
   .brand-dot.found,
   .icon-btn.needs-audio,
-  .sound-alert-btn {
-    animation: none;
+  .sound-alert-btn,
+  .live-info-card,
+  .companion-dock,
+  .drawer-panel,
+  .pose-zone-frame {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }

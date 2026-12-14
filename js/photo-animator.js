@@ -1,6 +1,6 @@
 /**
  * Transformador Fotográfico IA (Gemini Nano Banana 2.1 + Marco Artesanal en JPG HD)
- * v2.14: Exportación directa en JPG de alta calidad (sin compresión GIF) y estilo 3D tipo Pixar.
+ * v2.18: Exportación directa en JPG HD (0.95), cancelación limpia por AbortSignal y liberación de memoria Canvas en iOS.
  * Se comunica únicamente con el proxy seguro en Cloudflare Workers (sin claves en el cliente).
  */
 (function () {
@@ -8,7 +8,7 @@
 
   const WORKER_URL = "https://mural-gemini-animator.colegio-britanico-ar.workers.dev/animate";
 
-  const STYLES = {
+  const STYLES = Object.freeze({
     mural: {
       id: "mural",
       label: "Mural Cruceño",
@@ -24,7 +24,13 @@
       label: "Animación 3D Pixar",
       desc: "Estilo cinematográfico 3D estilizado con iluminación cálida",
     },
-  };
+  });
+
+  function releaseCanvas(canvas) {
+    if (!canvas) return;
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 
   function encodeImagePayload(sourceCanvas, maxDim = 1024) {
     const srcW = sourceCanvas.width || 720;
@@ -36,28 +42,60 @@
     const tmp = document.createElement("canvas");
     tmp.width = dstW;
     tmp.height = dstH;
-    const ctx = tmp.getContext("2d");
-    ctx.drawImage(sourceCanvas, 0, 0, dstW, dstH);
-
-    const dataUrl = tmp.toDataURL("image/jpeg", 0.9);
-    const base64 = dataUrl.split(",")[1] || "";
-    return { base64, mimeType: "image/jpeg", width: dstW, height: dstH };
+    try {
+      const ctx = tmp.getContext("2d");
+      if (!ctx) {
+        throw new Error("No se pudo inicializar el lienzo 2D para codificar la foto.");
+      }
+      ctx.drawImage(sourceCanvas, 0, 0, dstW, dstH);
+      const dataUrl = tmp.toDataURL("image/jpeg", 0.9);
+      const base64 = dataUrl.split(",")[1] || "";
+      return { base64, mimeType: "image/jpeg", width: dstW, height: dstH };
+    } finally {
+      releaseCanvas(tmp);
+    }
   }
 
   function loadImageFromBase64(base64, mimeType) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("No se pudo decodificar la imagen generada."));
+      const cleanup = () => {
+        img.onload = null;
+        img.onerror = null;
+      };
+      img.onload = () => {
+        cleanup();
+        resolve(img);
+      };
+      img.onerror = () => {
+        cleanup();
+        reject(new Error("No se pudo decodificar la imagen generada."));
+      };
       img.src = `data:${mimeType || "image/png"};base64,${base64}`;
     });
   }
 
-  async function requestStyledImage(sourceCanvas, styleId, title = "") {
+  async function requestStyledImage(sourceCanvas, styleId, title = "", externalSignal = null) {
     if (!STYLES[styleId]) throw new Error("Estilo de imagen no reconocido.");
+    if (externalSignal && externalSignal.aborted) {
+      const abortErr = new Error("Transformación cancelada.");
+      abortErr.name = "AbortError";
+      abortErr.isCancelled = true;
+      throw abortErr;
+    }
+
     const payload = encodeImagePayload(sourceCanvas, 1024);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 50000);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 50000);
+
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
 
     try {
       const resp = await fetch(WORKER_URL, {
@@ -80,11 +118,20 @@
       return { image: img, model: json.model || "gemini-nano-banana-2.1", styleId };
     } catch (err) {
       if (err && err.name === "AbortError") {
+        if (externalSignal && externalSignal.aborted && !timedOut) {
+          const cancelErr = new Error("Transformación cancelada.");
+          cancelErr.name = "AbortError";
+          cancelErr.isCancelled = true;
+          throw cancelErr;
+        }
         throw new Error("Tiempo de espera agotado al generar con Gemini. Intenta nuevamente.");
       }
       throw err;
     } finally {
       clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener("abort", onExternalAbort);
+      }
     }
   }
 
@@ -99,7 +146,7 @@
 
   /**
    * Compone la imagen transformada por IA a resolución HD con el marco artesanal
-   * opcional y devuelve un Blob JPG nítido (sin degradación GIF).
+   * opcional y devuelve un Blob JPG nítido (sin degradación GIF), liberando el canvas temporal.
    */
   function renderStyledJpg({ sourceCanvas, styledImage, drawFrameFn }) {
     return new Promise((resolve, reject) => {
@@ -115,6 +162,11 @@
       outCanvas.width = outW;
       outCanvas.height = outH;
       const ctx = outCanvas.getContext("2d");
+      if (!ctx) {
+        releaseCanvas(outCanvas);
+        reject(new Error("No se pudo inicializar el lienzo HD."));
+        return;
+      }
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
       drawCoverImage(ctx, styledImage, outW, outH);
@@ -125,6 +177,7 @@
 
       outCanvas.toBlob(
         (blob) => {
+          releaseCanvas(outCanvas);
           if (!blob) {
             reject(new Error("No se pudo exportar la imagen JPG."));
             return;

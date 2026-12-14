@@ -1,15 +1,17 @@
 /**
- * Verificación automatizada de integridad (Cero dependencias externas).
- * Se ejecuta en local (`npm test`) y en GitHub Actions (.github/workflows/ci.yml).
+ * Verificación automatizada de integridad, seguridad, accesibilidad y rendimiento (v2.18).
+ * Cero dependencias externas. Se ejecuta en local (`npm test`) y en GitHub Actions (.github/workflows/ci.yml).
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const WORKER_DIR = path.resolve(ROOT, "..", "07_CLOUDFLARE_WORKER");
 
 function readText(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), "utf8");
@@ -20,12 +22,48 @@ function assertExists(relPath) {
   assert.ok(fs.existsSync(full), `Falta archivo requerido: ${relPath}`);
 }
 
+function walkFiles(dirPath) {
+  const results = [];
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+// 0. Auto-saneamiento preventivo de desktop.ini dentro de .git/ (si Google Drive Desktop está activo en local)
+const gitDir = path.join(ROOT, ".git");
+if (fs.existsSync(gitDir) && fs.statSync(gitDir).isDirectory()) {
+  let cleanedIni = 0;
+  for (const f of walkFiles(gitDir)) {
+    if (path.basename(f).toLowerCase() === "desktop.ini") {
+      try {
+        fs.chmodSync(f, 0o666);
+      } catch (_) {}
+      fs.unlinkSync(f);
+      cleanedIni++;
+    }
+  }
+  if (cleanedIni > 0) {
+    console.log(`0. Auto-saneamiento Git: eliminados ${cleanedIni} archivos desktop.ini inyectados en .git/`);
+  }
+  execFileSync("git", ["fsck", "--no-dangling"], { cwd: ROOT, stdio: "pipe" });
+}
+
 console.log("1. Verificando archivos requeridos para GitHub y GitHub Pages...");
 for (const reqFile of [
   ".nojekyll",
   ".gitattributes",
   ".editorconfig",
   ".gitignore",
+  ".github/workflows/ci.yml",
+  ".github/dependabot.yml",
+  ".github/PULL_REQUEST_TEMPLATE.md",
+  ".github/ISSUE_TEMPLATE/bug_report.yml",
   "index.html",
   "404.html",
   "privacidad.html",
@@ -38,11 +76,18 @@ for (const reqFile of [
   "LICENSE",
   "assets/targets.mind",
   "assets/escudo-cb.png",
-  "assets/escudo-cb.webp",
   "assets/og-invitacion.jpg",
+  "assets/icon-192.png",
+  "assets/icon-512.png",
+  "assets/icon-maskable-192.png",
+  "assets/icon-maskable-512.png",
 ]) {
   assertExists(reqFile);
 }
+assert.ok(
+  !fs.existsSync(path.join(ROOT, ".github/ISSUE_TEMPLATE/bug_report.md")),
+  "No debe existir bug_report.md con YAML sin frontmatter (usar bug_report.yml)"
+);
 
 console.log("2. Verificando sintaxis de scripts JS propios...");
 const ownJsFiles = [
@@ -57,18 +102,65 @@ for (const rel of ownJsFiles) {
   execFileSync(process.execPath, ["--check", path.join(ROOT, rel)], { stdio: "inherit" });
 }
 
-console.log("3. Validando JSON de manifest.webmanifest...");
+console.log("3. Validando JSON de manifest.webmanifest y separación purpose any/maskable...");
+const pkg = JSON.parse(readText("package.json"));
+const appVersion = pkg.version.split(".").slice(0, 2).join(".");
 const manifest = JSON.parse(readText("manifest.webmanifest"));
 assert.ok(manifest.name && manifest.short_name, "Manifest incompleto");
-assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2, "Manifest sin iconos");
+assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4, "Manifest debe declarar iconos any y maskable");
 for (const icon of manifest.icons) {
   assertExists(icon.src.replace(/^\.\//, ""));
+  assert.ok(
+    icon.purpose === "any" || icon.purpose === "maskable",
+    `Evitar mezclar 'any maskable' en el mismo icono: ${icon.src}`
+  );
 }
 
-console.log("4. Verificando paridad DOM <-> JS <-> MURAL_LEYENDAS (21 obras)...");
+console.log("4. Verificando paridad DOM <-> JS <-> MURAL_LEYENDAS (21 obras), renderer ';' y CSP...");
 const html = readText("index.html");
-const htmlIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
+const privHtml = readText("privacidad.html");
+const notFoundHtml = readText("404.html");
 const appJs = readText("js/app.js");
+
+// Validar renderer A-Frame con ';' (nunca comas) y preserveDrawingBuffer: true
+const rendererAttr = html.match(/\brenderer="([^"]+)"/);
+assert.ok(rendererAttr, "Falta atributo renderer en <a-scene>");
+assert.ok(!rendererAttr[1].includes(","), `El atributo renderer en <a-scene> no debe usar comas: ${rendererAttr[1]}`);
+assert.ok(
+  /preserveDrawingBuffer:\s*true/.test(rendererAttr[1]),
+  "renderer debe incluir preserveDrawingBuffer: true"
+);
+
+// Validar CSP en las 3 páginas HTML y hash SHA-256 exacto en 404.html
+for (const [label, doc] of [
+  ["index.html", html],
+  ["privacidad.html", privHtml],
+  ["404.html", notFoundHtml],
+]) {
+  assert.ok(
+    /http-equiv=["']Content-Security-Policy["']/i.test(doc),
+    `Falta meta Content-Security-Policy en ${label}`
+  );
+}
+assert.ok(!notFoundHtml.includes('href="/mural-leyendas-santa-cruz-ar/'), "404.html no debe tener href absoluto fijo");
+const script404Match = notFoundHtml.match(/<script>([\s\S]*?)<\/script>/);
+if (script404Match) {
+  const expectedSha = crypto.createHash("sha256").update(script404Match[1], "utf8").digest("base64");
+  assert.ok(
+    notFoundHtml.includes(`'sha256-${expectedSha}'`),
+    `El hash CSP sha256 de 404.html no coincide con su <script> inline (esperado sha256-${expectedSha})`
+  );
+}
+
+// Validar sincronización de versión ?v=2.18
+assert.ok(appJs.includes(`appVersion: "${appVersion}"`), `app.js debe declarar appVersion: "${appVersion}"`);
+assert.ok(!html.includes("?v=2.17"), "No deben quedar referencias obsoletas ?v=2.17 en index.html");
+assert.ok(
+  html.includes(`target_0_alpha.mp4?v=${appVersion}`),
+  "#mural-video debe incluir ?v= en su atributo src inicial"
+);
+
+const htmlIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
 const missingIds = [...appJs.matchAll(/getElementById\(["']([^"']+)["']\)/g)]
   .map((m) => m[1])
   .filter((id) => !htmlIds.has(id));
@@ -92,8 +184,9 @@ for (const item of leyendas) {
   if (item.videoSrc) assertExists(item.videoSrc.replace(/^\.\//, ""));
 }
 
-console.log("5. Verificando catálogo 2.5D y sus 22 recortes WebP/PNG...");
+console.log("5. Verificando catálogo 2.5D (22 recortes WebP/PNG) y ausencia de activos huérfanos en assets/...");
 const charsJs = readText("js/ar-characters-3d.js");
+assert.ok(!charsJs.includes('toDataURL("image/webp")'), "No usar canvas.toDataURL('image/webp') (falla en iOS Safari)");
 const filesFound = [...charsJs.matchAll(/file:\s*"([^"]+)"/g)].map((m) => m[1]);
 assert.equal(filesFound.length, 22, "Se esperaban 22 elementos en CHARACTER_CATALOG");
 for (const f of filesFound) {
@@ -101,7 +194,28 @@ for (const f of filesFound) {
   assertExists(`assets/personajes_webp/${f.replace(/\.png$/i, ".webp")}`);
 }
 
-console.log("6. Verificando candado de privacidad estudiantil y ausencia de secretos expuestos...");
+const runtimeBlob = [
+  html,
+  privHtml,
+  notFoundHtml,
+  readText("manifest.webmanifest"),
+  readText("css/styles.css"),
+  ...ownJsFiles.map(readText),
+].join("\n");
+
+for (const fullAsset of walkFiles(path.join(ROOT, "assets"))) {
+  const baseName = path.basename(fullAsset);
+  if (baseName === "README.md" || baseName.toLowerCase() === "desktop.ini") continue;
+  const relPosix = path.relative(ROOT, fullAsset).split(path.sep).join("/");
+  const stemPng = baseName.replace(/\.webp$/i, ".png");
+  const isReferenced =
+    runtimeBlob.includes(baseName) ||
+    runtimeBlob.includes(relPosix) ||
+    (relPosix.startsWith("assets/personajes_webp/") && runtimeBlob.includes(stemPng));
+  assert.ok(isReferenced, `Activo huérfano no referenciado en runtime: ${relPosix}`);
+}
+
+console.log("6. Verificando candado de privacidad estudiantil, alcance legal Ley 548 y escaneo de secretos...");
 assert.ok(
   appJs.includes("isStudentHologramVisible()") &&
     /function captureARPhoto\(\)\s*\{\s*if\s*\(isStudentHologramVisible\(\)\)/.test(appJs),
@@ -109,17 +223,61 @@ assert.ok(
 );
 assert.ok(!appJs.includes("encodeGifFromFrames"), "No debe quedar lógica GIF obsoleta");
 
+const licenseTxt = readText("LICENSE");
+assert.ok(
+  licenseTxt.includes("Ley N.º 548") && licenseTxt.includes("assets/videos/alpha/*.mp4"),
+  "LICENSE debe excluir expresamente los videos estudiantiles bajo la Ley N.º 548"
+);
+
+const secretPatterns = [
+  { name: "Google API Key", rx: /AIza[0-9A-Za-z_-]{20,}/ },
+  { name: "Gemini Token", rx: /AQ\.Ab[0-9A-Za-z_-]{20,}/ },
+  { name: "OpenAI/Generic sk- Key", rx: /\bsk-[0-9A-Za-z_-]{20,}/ },
+  { name: "GitHub PAT", rx: /\b(ghp_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{40,})\b/ },
+];
+
 const secretScanFiles = [
   "index.html",
   "privacidad.html",
   "404.html",
   "css/styles.css",
+  "README.md",
+  "SECURITY.md",
+  "CONTRIBUTING.md",
   ...ownJsFiles,
 ];
 for (const rel of secretScanFiles) {
   const txt = readText(rel);
-  assert.ok(!/AIza[0-9A-Za-z_-]{20,}/.test(txt), `Posible API key expuesta en ${rel}`);
-  assert.ok(!/AQ\.Ab[0-9A-Za-z_-]{20,}/.test(txt), `Posible token Gemini expuesto en ${rel}`);
+  for (const pat of secretPatterns) {
+    assert.ok(!pat.rx.test(txt), `Posible credencial (${pat.name}) expuesta en ${rel}`);
+  }
 }
 
-console.log("VERIFICACION OK: 21 obras, 22 recortes PNG/WebP, 0 secretos y guardia de privacidad activa.");
+// 7. Si existe ../07_CLOUDFLARE_WORKER en el monorepo local, validar su sintaxis, wrangler.jsonc y secretos
+const workerJsPath = path.join(WORKER_DIR, "worker.js");
+if (fs.existsSync(workerJsPath)) {
+  console.log("7. Verificando proxy serverless en ../07_CLOUDFLARE_WORKER/...");
+  execFileSync(process.execPath, ["--check", workerJsPath], { stdio: "inherit" });
+  const workerTxt = fs.readFileSync(workerJsPath, "utf8");
+  for (const pat of secretPatterns) {
+    assert.ok(!pat.rx.test(workerTxt), `Posible credencial (${pat.name}) expuesta en worker.js`);
+  }
+  assert.ok(workerTxt.includes("class QuotaCoordinator"), "worker.js debe exportar QuotaCoordinator Durable Object");
+  assert.ok(!workerTxt.includes("await request.text()"), "worker.js no debe usar request.text() sin cota de stream");
+
+  const wranglerPath = path.join(WORKER_DIR, "wrangler.jsonc");
+  assert.ok(fs.existsSync(wranglerPath), "Falta wrangler.jsonc en 07_CLOUDFLARE_WORKER/");
+  const wranglerRaw = fs.readFileSync(wranglerPath, "utf8").replace(/^\s*\/\/.*$/gm, "");
+  const wranglerCfg = JSON.parse(wranglerRaw);
+  assert.ok(wranglerCfg.compatibility_date, "wrangler.jsonc debe definir compatibility_date");
+  assert.equal(wranglerCfg.observability?.enabled, true, "wrangler.jsonc debe activar observability.enabled");
+  assert.equal(
+    wranglerCfg.observability?.traces?.enabled,
+    true,
+    "wrangler.jsonc debe activar observability.traces.enabled"
+  );
+}
+
+console.log(
+  `VERIFICACION OK (v${appVersion}): 21 obras, 22 recortes PNG/WebP, CSP + SHA-256 válidos, 0 activos huérfanos, 0 secretos y guardia Ley 548 activa.`
+);

@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#064e3b" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'sha256-x53zY/5tcdV0DbcGR0hL+Q75mItD3gHjx8ac4VL5yTg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';"
+  />
   <title>Página no encontrada • Mural AR Colegio Británico</title>
   <style>
     :root { color-scheme: dark; }
@@ -11,6 +15,7 @@
     body {
       margin: 0;
       min-height: 100vh;
+      min-height: 100dvh;
       display: grid;
       place-items: center;
       padding: 24px;
@@ -42,11 +47,13 @@
     .actions { display: flex; flex-direction: column; gap: 10px; }
     a {
       display: block;
+      min-height: 44px;
       padding: 12px 16px;
       border-radius: 12px;
       font-weight: 700;
       text-decoration: none;
     }
+    a:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
     .primary { background: #10b981; color: #022c22; }
     .ghost { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; }
   </style>
@@ -57,9 +64,18 @@
     <h1>Ruta no encontrada (404)</h1>
     <p>Este enlace no existe en el Mural AR de las Leyendas de Santa Cruz. Vuelve al visor principal para enfocar cualquiera de las 21 obras.</p>
     <div class="actions">
-      <a class="primary" href="/mural-leyendas-santa-cruz-ar/">Abrir Mural AR</a>
-      <a class="ghost" href="/mural-leyendas-santa-cruz-ar/privacidad.html">Privacidad y créditos</a>
+      <a id="home-link" class="primary" href="./index.html">Abrir Mural AR</a>
+      <a id="privacy-link" class="ghost" href="./privacidad.html">Privacidad y créditos</a>
     </div>
   </main>
+  <script>(function () {
+  var p = window.location.pathname || "/";
+  var m = p.match(/^(\/mural-leyendas-santa-cruz-ar\/)/);
+  var base = m ? m[1] : "/";
+  var h = document.getElementById("home-link");
+  var v = document.getElementById("privacy-link");
+  if (h) h.setAttribute("href", base);
+  if (v) v.setAttribute("href", base + "privacidad.html");
+})();</script>
 </body>
 </html>

@@ -8,5 +8,5 @@ echo   Para probar en celular por Wi-Fi usa HTTPS con cloudflared:
 echo   npx cloudflared tunnel --url http://localhost:8080
 echo ============================================================
 start "" http://localhost:8080
-python -m http.server 8080
+python -m http.server 8080 --bind 127.0.0.1
 pause

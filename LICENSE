@@ -1,16 +1,19 @@
-MIT License
+MIT License (Exclusivamente para el Código Fuente de Software / Software Source Code Only)
 
-Copyright (c) 2026 Colegio Británico • Santa Cruz de la Sierra
+Copyright (c) 2026 Colegio Británico • Santa Cruz de la Sierra, Bolivia
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+of the software source code and associated technical documentation files in this
+repository (the "Software": *.html, *.css, *.js, *.mjs, *.py, *.bat, *.yml,
+*.webmanifest, and configuration files), to deal in the Software without
+restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software,
+and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice, this permission notice, and the Media & Minor
+Protection Notice below shall be included in all copies or substantial portions
+of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -19,3 +22,26 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+================================================================================
+AVISO DE RESERVA DE DERECHOS Y PROTECCIÓN DE MENORES (LEY N.º 548 — BOLIVIA)
+MEDIA, INSTITUTIONAL EMBLEMS & STUDENT PROTECTION NOTICE (ALL RIGHTS RESERVED)
+================================================================================
+
+Quedan EXPRESAMENTE EXCLUIDOS de la licencia MIT todos los activos audiovisuales,
+pictóricos e institucionales contenidos en `assets/` (y carpetas multimedia del
+proyecto), incluyendo de manera enunciativa mas no limitativa:
+
+1. Grabaciones audiovisuales y voces de estudiantes (`assets/videos/alpha/*.mp4`),
+   protegidas conforme al Código Niña, Niño y Adolescente (Ley N.º 548 del Estado
+   Plurinacional de Bolivia). Queda estrictamente prohibida su descarga masiva,
+   redistribución, reutilización comercial, entrenamiento de modelos de IA o
+   edición fuera de la experiencia educativa oficial del Colegio Británico.
+2. Escudo, nombre e insignias oficiales del Colegio Británico (`assets/escudo-cb.png`,
+   íconos institucionales y material gráfico oficial).
+3. Fotografías, recortes 2.5D y compilaciones visuales de las 21 obras artísticas
+   pintadas por los estudiantes en el mural escolar (`assets/galeria/`,
+   `assets/personajes_png/`, `assets/personajes_webp/`, `assets/targets.mind` y
+   `assets/og-invitacion.jpg`), cuyos derechos morales y patrimoniales pertenecen
+   a sus autores estudiantiles y al Colegio Británico para fines educativos y
+   culturales sin fines de lucro.

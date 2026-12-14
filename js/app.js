@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 
   const CONFIG = Object.freeze({
+    appVersion: "2.18",
     abacusEndpoint: "https://abacus.jasoncameron.dev",
     abacusNamespace: "colegio-britanico-scz/mural-leyendas-ar",
     targetsMindUrl: "./assets/targets.mind",
@@ -44,6 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const targetEntities = Array.from(document.querySelectorAll(".mural-target"));
 
   // Elementos HUD / Overlay
+  const hudEl = document.getElementById("hud");
   const loadingOverlay = document.getElementById("loading-overlay");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayMessage = document.getElementById("overlay-message");
@@ -158,8 +160,35 @@ document.addEventListener("DOMContentLoaded", () => {
   let pausedByVisibility = false;
   let activeAnimationStyle = null;
   let isGeneratingAnimation = false;
+  let targetTransitionToken = 0;
+  let previewAbortController = null;
+  let cancelAiConsentFn = null;
   const styledImageCache = new Map();
   const styledExportCache = new Map();
+
+  function releaseCanvasMemory(canvas) {
+    if (!canvas) return;
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+
+  function syncBackgroundInert() {
+    const consentOpen = Boolean(aiConsentModal && !aiConsentModal.classList.contains("hidden"));
+    const previewOpen = Boolean(previewModal && !previewModal.classList.contains("hidden"));
+    const drawerOpen = Boolean(storyDrawer && !storyDrawer.classList.contains("hidden"));
+    const anyModalOpen = consentOpen || previewOpen || drawerOpen;
+
+    if (hudEl) {
+      hudEl.inert = anyModalOpen;
+      if (anyModalOpen) hudEl.setAttribute("aria-hidden", "true");
+      else hudEl.removeAttribute("aria-hidden");
+    }
+    if (previewModal) {
+      previewModal.inert = consentOpen;
+      if (consentOpen) previewModal.setAttribute("aria-hidden", "true");
+      else previewModal.removeAttribute("aria-hidden");
+    }
+  }
 
   function getFocusableInDialog(dialogEl) {
     if (!dialogEl) return [];
@@ -261,7 +290,10 @@ document.addEventListener("DOMContentLoaded", () => {
       planeH = 1.18;
       planeW = planeH / ratio;
     }
-    arVideoPlanes.forEach((plane) => {
+    const activeTargetEl = document.getElementById(`mural-target-${activeTargetIndex}`);
+    const activePlane = activeTargetEl ? activeTargetEl.querySelector(".ar-video-plane") : null;
+    const planesToResize = activePlane ? [activePlane] : arVideoPlanes;
+    planesToResize.forEach((plane) => {
       plane.setAttribute("width", planeW.toFixed(4));
       plane.setAttribute("height", planeH.toFixed(4));
     });
@@ -538,7 +570,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!targetEl) return;
     const charEl = targetEl.querySelector(".ar-wall-character");
     const vidEl = targetEl.querySelector(".ar-video-plane");
-    const info = getLegendByTarget(activeTargetIndex);
+    const targetIdx =
+      targetEl.dataset && targetEl.dataset.targetIndex !== undefined
+        ? Number(targetEl.dataset.targetIndex)
+        : activeTargetIndex;
+    const info = getLegendByTarget(targetIdx);
     const hasWallVideo = Boolean(info && info.videoSrc);
     const isStacked = !!(info && info.isStackedAlpha);
 
@@ -641,7 +677,9 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.className = "char-chip";
       btn.dataset.char = item.id;
       btn.textContent = item.label;
-      btn.classList.toggle("active", item.id === companionCharId);
+      const isActive = item.id === companionCharId;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
       btn.addEventListener("click", () => {
         companionCharId = item.id;
         applyCompanionTransform();
@@ -760,9 +798,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function attachTargetListeners(el, idx) {
     el.addEventListener("targetFound", async () => {
-      if (companionActive) setCompanionActive(false);
+      const myToken = ++targetTransitionToken;
+      targetEntities.forEach((other) => {
+        if (other !== el) other.dataset.tracked = "false";
+      });
+      el.dataset.tracked = "true";
       activeTargetIndex = idx;
       isTargetVisible = true;
+      if (companionActive) setCompanionActive(false);
       const info = getLegendByTarget(idx);
 
       syncScanningVisibility();
@@ -774,13 +817,21 @@ document.addEventListener("DOMContentLoaded", () => {
       showLiveContextFor(info);
 
       if (info && info.videoSrc) {
-        if (muralVideo.dataset.activeTarget !== String(idx)) {
+        const versionedSrc = info.videoSrc.includes("?")
+          ? info.videoSrc
+          : `${info.videoSrc}?v=${CONFIG.appVersion}`;
+        if (muralVideo.dataset.activeTarget !== String(idx) || !muralVideo.getAttribute("src").includes("?v=")) {
           muralVideo.dataset.activeTarget = String(idx);
-          muralVideo.src = info.videoSrc.includes("?") ? info.videoSrc : `${info.videoSrc}?v=2.17`;
+          muralVideo.src = versionedSrc;
           muralVideo.load();
         }
         if (wallShowVideo) {
           await playVideoWithMuteFallback(muralVideo);
+          if (myToken !== targetTransitionToken || !isTargetVisible || activeTargetIndex !== idx) {
+            muralVideo.pause();
+            updatePlayPauseUI();
+            return;
+          }
         }
       } else {
         muralVideo.pause();
@@ -789,7 +840,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     el.addEventListener("targetLost", () => {
+      el.dataset.tracked = "false";
       if (activeTargetIndex !== idx) return;
+      targetTransitionToken++;
       isTargetVisible = false;
       ensureStudentSpotlight(el, false);
       const vidEl = el.querySelector(".ar-video-plane");
@@ -916,12 +969,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const targetFacing = nextIsFront ? "user" : "environment";
     showToast(nextIsFront ? "Activando cámara frontal (selfie)..." : "Activando cámara trasera...");
 
+    let acquiredStream = null;
+    let createdVideo = null;
+
     try {
       const oldVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
       const oldTrack = oldVideo && oldVideo.srcObject ? oldVideo.srcObject.getVideoTracks()[0] : null;
       const oldDeviceId = oldTrack && oldTrack.getSettings ? oldTrack.getSettings().deviceId : null;
 
       isTargetVisible = false;
+      targetTransitionToken++;
       scanningOverlay.classList.remove("is-hidden");
       trackingDot.classList.remove("found");
       trackingLabel.textContent = "Buscando mural...";
@@ -945,13 +1002,16 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const result = await acquireCameraStream(targetFacing, oldDeviceId);
+      acquiredStream = result.stream;
       const effectiveFront = result.switched ? nextIsFront : isFrontCamera;
 
       const newVideo = document.createElement("video");
+      createdVideo = newVideo;
       newVideo.setAttribute("autoplay", "");
       newVideo.setAttribute("muted", "");
       newVideo.setAttribute("playsinline", "");
       newVideo.setAttribute("webkit-playsinline", "");
+      newVideo.setAttribute("aria-hidden", "true");
       newVideo.muted = true;
       newVideo.style.position = "absolute";
       newVideo.style.top = "0px";
@@ -979,10 +1039,15 @@ document.addEventListener("DOMContentLoaded", () => {
         newVideo.play().catch(() => {});
       });
 
+      if (typeof arSystem._startAR !== "function") {
+        throw new Error("MindAR _startAR no disponible");
+      }
+      await arSystem._startAR();
       isFrontCamera = effectiveFront;
       switchCamBtn.classList.toggle("active", isFrontCamera);
-      await arSystem._startAR();
       syncWebcamVideoLayer();
+      acquiredStream = null;
+      createdVideo = null;
 
       if (isFrontCamera && !companionActive) {
         const mapChar = window.MURAL_AR_CHARACTERS && window.MURAL_AR_CHARACTERS.byTargetIndex;
@@ -998,6 +1063,25 @@ document.addEventListener("DOMContentLoaded", () => {
         showToast("Solo se detectó una cámara disponible en este dispositivo");
       }
     } catch (_) {
+      if (acquiredStream) {
+        try {
+          acquiredStream.getTracks().forEach((t) => t.stop());
+        } catch (__) {}
+      }
+      if (createdVideo) {
+        try {
+          createdVideo.srcObject = null;
+          createdVideo.remove();
+        } catch (__) {}
+        if (arSystem && arSystem.video === createdVideo) {
+          arSystem.video = null;
+        }
+      }
+      if (arSystem && !arSystem.controller && typeof arSystem.start === "function") {
+        try {
+          arSystem.start();
+        } catch (__) {}
+      }
       showToast("No se pudo cambiar de cámara; verifica permisos");
     } finally {
       isSwitchingCamera = false;
@@ -1022,7 +1106,9 @@ document.addEventListener("DOMContentLoaded", () => {
     drawerCharacters.textContent = item.personajes;
 
     Array.from(legendTabs.children).forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.id === item.id);
+      const isActive = btn.dataset.id === item.id;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
     });
   }
 
@@ -1038,6 +1124,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.className = "legend-tab-btn";
       btn.dataset.id = item.id;
       btn.textContent = item.titulo;
+      btn.setAttribute("aria-pressed", "false");
       btn.addEventListener("click", () => renderDrawerItem(item));
       legendTabs.appendChild(btn);
     });
@@ -1049,9 +1136,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   Array.from(categoryFilters.querySelectorAll(".filter-chip")).forEach((chip) => {
+    chip.setAttribute("aria-pressed", String(chip.classList.contains("active")));
     chip.addEventListener("click", () => {
-      Array.from(categoryFilters.children).forEach((c) => c.classList.remove("active"));
+      Array.from(categoryFilters.children).forEach((c) => {
+        c.classList.remove("active");
+        c.setAttribute("aria-pressed", "false");
+      });
       chip.classList.add("active");
+      chip.setAttribute("aria-pressed", "true");
       buildFilteredTabs(chip.dataset.group);
     });
   });
@@ -1064,12 +1156,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (chosen) {
       selectedCatalogItem = chosen;
       Array.from(categoryFilters.children).forEach((c) => {
-        c.classList.toggle("active", c.dataset.group === "Todas");
+        const isAll = c.dataset.group === "Todas";
+        c.classList.toggle("active", isAll);
+        c.setAttribute("aria-pressed", String(isAll));
       });
       buildFilteredTabs("Todas");
       renderDrawerItem(chosen);
     }
     storyDrawer.classList.remove("hidden");
+    syncBackgroundInert();
     requestAnimationFrame(() => {
       if (closeDrawerBtn) closeDrawerBtn.focus();
     });
@@ -1077,6 +1172,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function closeStoryDrawer() {
     storyDrawer.classList.add("hidden");
+    syncBackgroundInert();
     if (lastDrawerTrigger && typeof lastDrawerTrigger.focus === "function" && lastDrawerTrigger.isConnected) {
       lastDrawerTrigger.focus();
     }
@@ -1175,25 +1271,37 @@ document.addEventListener("DOMContentLoaded", () => {
   function askAiConsent() {
     if (hasAiConsent()) return Promise.resolve(true);
     return new Promise((resolve) => {
+      let settled = false;
       const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        cancelAiConsentFn = null;
         aiConsentModal.classList.add("hidden");
         aiConsentAccept.removeEventListener("click", onAccept);
         aiConsentCancel.removeEventListener("click", onCancel);
         aiConsentModal.removeEventListener("keydown", onKey);
+        syncBackgroundInert();
         if (ok) safeStorageSet(localStorage, "mural_ai_consent", "1");
         resolve(ok);
       };
       const onAccept = () => finish(true);
       const onCancel = () => finish(false);
       const onKey = (e) => {
-        e.stopPropagation();
-        if (e.key === "Escape") finish(false);
-        else trapFocusInDialog(e, aiConsentModal);
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(false);
+        } else if (e.key === "Tab") {
+          e.stopPropagation();
+          trapFocusInDialog(e, aiConsentModal);
+        }
       };
+      cancelAiConsentFn = () => finish(false);
       aiConsentAccept.addEventListener("click", onAccept);
       aiConsentCancel.addEventListener("click", onCancel);
       aiConsentModal.addEventListener("keydown", onKey);
       aiConsentModal.classList.remove("hidden");
+      syncBackgroundInert();
       requestAnimationFrame(() => aiConsentAccept.focus());
     });
   }
@@ -1242,6 +1350,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!rawBaseCanvas || previewModal.classList.contains("hidden")) return;
     }
 
+    if (previewAbortController) {
+      previewAbortController.abort();
+    }
+    const localAbort = new AbortController();
+    previewAbortController = localAbort;
+
     isGeneratingAnimation = true;
     setAnimateLoading(true, `Creando "${styleInfo.label}" con Gemini...`);
 
@@ -1253,22 +1367,35 @@ document.addEventListener("DOMContentLoaded", () => {
           : companionActive && window.MURAL_AR_CHARACTERS
             ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId)
             : "";
-        const resImg = await animator.requestStyledImage(rawBaseCanvas, styleId, contextTitle);
+        const resImg = await animator.requestStyledImage(
+          rawBaseCanvas,
+          styleId,
+          contextTitle,
+          localAbort.signal
+        );
+        if (localAbort.signal.aborted || !rawBaseCanvas || previewModal.classList.contains("hidden")) {
+          return;
+        }
         styledImageCache.set(styleId, resImg);
       }
 
-      if (!rawBaseCanvas || previewModal.classList.contains("hidden")) return;
+      if (localAbort.signal.aborted || !rawBaseCanvas || previewModal.classList.contains("hidden")) return;
 
       activeAnimationStyle = styleId;
       await renderStyledJpgPreview(styleId);
       syncPreviewAnimationUI();
       showToast(`Foto JPG "${styleInfo.label}" lista`);
     } catch (err) {
+      if (err && err.isCancelled) return;
+      if (localAbort.signal.aborted) return;
       syncPreviewAnimationUI();
       showToast((err && err.message) || "No se pudo transformar la imagen; intenta nuevamente", 3500);
     } finally {
-      isGeneratingAnimation = false;
-      setAnimateLoading(false);
+      if (previewAbortController === localAbort) {
+        previewAbortController = null;
+        isGeneratingAnimation = false;
+        setAnimateLoading(false);
+      }
     }
   }
 
@@ -1312,6 +1439,11 @@ document.addEventListener("DOMContentLoaded", () => {
     finalCanvas.width = outW;
     finalCanvas.height = outH;
     const ctx = finalCanvas.getContext("2d");
+    if (!ctx) {
+      releaseCanvasMemory(finalCanvas);
+      showToast("No se pudo preparar la vista previa");
+      return;
+    }
     ctx.drawImage(rawBaseCanvas, 0, 0);
 
     if (frameToggleCheckbox.checked) {
@@ -1320,6 +1452,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     finalCanvas.toBlob(
       (blob) => {
+        releaseCanvasMemory(finalCanvas);
         if (!blob) {
           showToast("No se pudo generar la imagen");
           return;
@@ -1342,6 +1475,7 @@ document.addEventListener("DOMContentLoaded", () => {
           lastPreviewTrigger = document.activeElement;
         }
         previewModal.classList.remove("hidden");
+        syncBackgroundInert();
         if (wasHidden) {
           requestAnimationFrame(() => {
             if (closePreviewBtn) closePreviewBtn.focus();
@@ -1395,6 +1529,11 @@ document.addEventListener("DOMContentLoaded", () => {
     baseCanvas.width = outW;
     baseCanvas.height = outH;
     const ctx = baseCanvas.getContext("2d");
+    if (!ctx) {
+      releaseCanvasMemory(baseCanvas);
+      showToast("Memoria gráfica insuficiente; intenta nuevamente");
+      return;
+    }
 
     const mirrorVideo = isFrontCamera || isElementMirrored(webcamVideo);
     drawCover(ctx, webcamVideo, webcamVideo.videoWidth, webcamVideo.videoHeight, outW, outH, mirrorVideo);
@@ -1404,8 +1543,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     drawCover(ctx, arCanvas, arCanvas.width, arCanvas.height, outW, outH, isElementMirrored(arCanvas));
 
+    if (previewAbortController) {
+      previewAbortController.abort();
+      previewAbortController = null;
+    }
+    isGeneratingAnimation = false;
     resetActiveStyle();
     clearAnimationCaches();
+    if (rawBaseCanvas && rawBaseCanvas !== baseCanvas) {
+      releaseCanvasMemory(rawBaseCanvas);
+    }
     rawBaseCanvas = baseCanvas;
     renderPreviewWithOptionalFrame();
   }
@@ -1460,16 +1607,31 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function closePreview() {
-    resetActiveStyle();
+    if (cancelAiConsentFn) {
+      cancelAiConsentFn();
+    }
+    if (previewAbortController) {
+      previewAbortController.abort();
+      previewAbortController = null;
+    }
+    isGeneratingAnimation = false;
+    resetActiveStyle(false);
     clearAnimationCaches();
     if (lastCapturedUrl) {
       URL.revokeObjectURL(lastCapturedUrl);
       lastCapturedUrl = null;
     }
+    if (capturedPreview) {
+      capturedPreview.removeAttribute("src");
+    }
     lastCapturedBlob = null;
     setAnimateLoading(false);
     previewModal.classList.add("hidden");
-    rawBaseCanvas = null;
+    if (rawBaseCanvas) {
+      releaseCanvasMemory(rawBaseCanvas);
+      rawBaseCanvas = null;
+    }
+    syncBackgroundInert();
     if (lastPreviewTrigger && typeof lastPreviewTrigger.focus === "function" && lastPreviewTrigger.isConnected) {
       lastPreviewTrigger.focus();
     }
@@ -1481,6 +1643,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Tab") {
+      if (aiConsentModal && !aiConsentModal.classList.contains("hidden")) {
+        trapFocusInDialog(e, aiConsentModal);
+        return;
+      }
       if (!previewModal.classList.contains("hidden")) {
         trapFocusInDialog(e, previewModal);
         return;
@@ -1491,8 +1657,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     if (e.key !== "Escape") return;
-    if (!previewModal.classList.contains("hidden")) closePreview();
-    if (!storyDrawer.classList.contains("hidden")) closeStoryDrawer();
+    if (aiConsentModal && !aiConsentModal.classList.contains("hidden")) {
+      if (cancelAiConsentFn) cancelAiConsentFn();
+      return;
+    }
+    if (!previewModal.classList.contains("hidden")) {
+      closePreview();
+      return;
+    }
+    if (!storyDrawer.classList.contains("hidden")) {
+      closeStoryDrawer();
+    }
   });
 
   function pauseForBackground() {

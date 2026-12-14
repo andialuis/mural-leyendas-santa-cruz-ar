@@ -1,93 +1,99 @@
 # Mural AR — Leyendas de Santa Cruz (Colegio Británico)
 
 [![CI Calidad WebAR](https://github.com/andialuis/mural-leyendas-santa-cruz-ar/actions/workflows/ci.yml/badge.svg)](https://github.com/andialuis/mural-leyendas-santa-cruz-ar/actions/workflows/ci.yml)
-[![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-059669.svg)](LICENSE)
+[![Licencia Código: MIT](https://img.shields.io/badge/Código-MIT-059669.svg)](LICENSE)
 
-Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (Image Tracking)** 100% gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5**.
+Aplicación web de **Realidad Aumentada por Reconocimiento de Imágenes (*Image Tracking*)** 100 % gratuita y open source, construida con **HTML5, CSS3, Vanilla JavaScript, A-Frame 1.5.0, Three.js y MindAR 1.2.5** para el mural exterior del **Colegio Británico** (Santa Cruz de la Sierra, Bolivia).
 
-> **Estado:** **Lista para usar (v2.17).** Incluye las **ediciones maestras seleccionadas de las 19 tomas estudiantiles** (cortes limpios sin bloopers ni pausas vacías, empalme con nombres en Angelito y cierre grupal en Hospitalidad, corte maestro 32s en El Jichi, reemplazo de Toma Alterna 1 más estable en El Guajojó y combinación limpia de Britany + Natasha en El Carretón, además de estabilización de arranque en frío y caché-busting `?v=2.17`), transformación IA de fotos en 3 estilos (**Mural Cruceño**, **Leyenda Mágica** y **Animación 3D Pixar**) exportada directamente en **JPG de alta resolución** (`0.95`, sin compresión GIF) con **Gemini Nano Banana 2.1** detrás de un **Cloudflare Worker proxy** protegido, **bloqueo automático de captura mientras se muestran hologramas de estudiantes**, **aviso de privacidad antes del primer envío** y página [`privacidad.html`](privacidad.html). Incluye `assets/targets.mind` compilado con **las 21 obras reales del mural**, **22 recortes reales en relieve 2.5D** cargados en **WebP transparente** (`assets/personajes_webp/*.webp` con respaldo PNG), **7 presentaciones estudiantiles en holograma** (`assets/videos/alpha/target_{0,2,4,5,6,7,16}_alpha.mp4`), marco fino con el **Escudo Oficial del Colegio Británico** (`assets/escudo-cb.png`), scripts locales (`js/vendor/`), integración CI con GitHub Actions, [`404.html`](404.html), [`robots.txt`](robots.txt), [`sitemap.xml`](sitemap.xml) y `manifest.webmanifest`.
-
----
-
-## Características Principales (v2.14)
-
-- **Las 21 Obras del Mural Cobran Vida en AR (`targets.mind` + `ar-character-3d`, Relieve 2.5D):**
-  - **En el Mural:** Al enfocar cualquiera de las **21 obras pintadas por los estudiantes** (leyendas, monumentos históricos como **Cañoto**, **Chiriguano**, **Madre India**, **Cristo Redentor**, **Catedral de San Lorenzo**, **Cruz Potenzada**, **Paraba Azul**, **Tucán Toco**, **Tajibo**, **Patujú**, **Bibosi**, etc.), su recorte real emerge en relieve 2.5D frente a la pared con curvatura escultórica, sombra proyectada, chispas doradas y placa artesanal.
-  - **Estudiantes en Holograma con Teletransporte (RVM ResNet50 + Audio Limpio + Bloqueo de Captura):** En las obras con exposición oral (**El Carretón**, **El Jichi**, **El Guajojó**, **El Angelito**, **El Tajibo**, **Hospitalidad** y **Catedral de San Lorenzo**), pulsa **«Ver Holograma (sin fondo)»** para materializar a los estudiantes con haz ascendente de teletransporte, audio normalizado (`-14 LUFS`) e indicador **«Audio en silencio · Toca para escuchar a los estudiantes»**. Por privacidad escolar, **el disparador de fotos se bloquea automáticamente** mientras haya un holograma estudiantil en pantalla.
-  - **En Modo Foto / Selfie con Guía de Distancia (`#pose-distance-guide`):** Invoca cualquiera de los **22 elementos reales del mural** con escala equilibrada junto a la persona, recuadro visual de ubicación (**«Párate aquí»**) e indicador de distancia ideal (`1.5–2.0 m` en cámara trasera o `~1 m` en selfie), además de arrastre táctil, zoom (`-`/`+`) y rotación.
-- **Marco Fino del Oriente Boliviano con Escudo del Colegio Británico (v2.14):** Moldura esbelta de madera tallada (`~2.2%`) que prioriza la fotografía, guarda chiquitana/guaraní, 4 medallones con **Cruz Potenzada**, **Escudo Oficial del Colegio Británico** en medalla luminosa dentro de la cartela inferior, cinta **Verde-Blanco-Verde** y **Flor de Patujú**.
-- **Estilos Artísticos IA en JPG HD (v2.14):** Exporta tanto la foto original con marco como los 3 estilos Gemini (**Mural Cruceño**, **Leyenda Mágica** y **Animación 3D Pixar**) directamente en **JPG de alta calidad (`0.95`)** via `js/photo-animator.js` y el Worker `mural-gemini-animator.colegio-britanico-ar.workers.dev`.
-- **Interfaz compacta en pantallas pequeñas:** En móviles ≤400 px de ancho o ≤700 px de alto la UI se compacta dejando 60–74% de visor libre.
-- **Tarjeta Cultural en Vivo (`#live-info-card`) y Museo de las 21 Obras (`#story-drawer`):** Filtros por categorías (**Todas (21)**, **Leyendas (9)**, **Monumentos (3)**, **Símbolos y Tradición (6)** y **Flora y Fauna (3)**) con fotografía HD y significado simbólico (`¿Qué representa esta imagen?`).
-- **Contador Global de Accesos (`#visit-pill`):** Registra una visita por sesión mediante Abacus API JSON con respaldo local offline.
-- **Modo Museo sin Cámara / Fallback:** Si el usuario deniega el permiso de cámara o abre la web en un entorno sin cámara, la experiencia sigue 100% utilizable desde el catálogo interactivo.
+> **Estado:** **Producción verificada (`v2.18`).** Reconoce las **21 obras reales del mural (`targetIndex: 0..20`)**, anima **22 recortes reales en relieve 2.5D** cargados bajo demanda en **WebP transparente** (compatible con iOS Safari, Android Chrome y escritorio, con respaldo PNG), proyecta **7 presentaciones estudiantiles en holograma con teletransporte** (`RVM ResNet50` + audio normalizado a `-14 LUFS`), aplica **bloqueo automático de captura fotográfica** mientras hay hologramas de estudiantes en pantalla (protección Ley N.º 548), incorpora `Content-Security-Policy` (CSP), accesibilidad **WCAG 2.2 AA**, `preserveDrawingBuffer: true` real en WebGL, marco fino con el **Escudo Oficial del Colegio Británico** e integración opcional con **Gemini** en JPG HD (`0.95`) detrás de un proxy **Cloudflare Workers + Durable Objects SQLite** (`v2.18`).
 
 ---
 
-## Obras Reconocidas Automáticamente en `targets.mind`
+## Características Principales (`v2.18`)
 
-| `targetIndex` | Obra del Mural | Contenido AR Reproducido |
-|---|---|---|
-| `0` | El Carretón de la Otra Vida | Presentación estudiantil (Britany Franco y Natasha Suárez) |
-| `1` | La Viudita | Animación artística de La Viudita |
-| `2` | El Jichi | Presentación estudiantil (José Nicolás) |
-| `3` | El Duende | Animación artística de El Duende |
-| `4` | El Guajojó | Presentación estudiantil (Brenda Alvarado) |
-| `5` | El Angelito Chiquitano | Presentación estudiantil (Sara Aranda, Benjamín Suárez y Teo Saucedo) |
-| `6` | El Tajibo Amarillo | Presentación estudiantil (Diana Salinas) |
-| `7` | Ley del Cruceño: La Hospitalidad | Presentación estudiantil (Sara Álvarez y Samantha Torres) |
-
----
-
-## Estructura del Proyecto
-
-- `index.html`, `404.html`, `privacidad.html`: Escena A-Frame + MindAR (`21` entidades `.mural-target`), página de error 404 para GitHub Pages y política de privacidad.
-- `css/styles.css`: Diseño móvil *glassmorphism*, retícula de escaneo, guía `#pose-distance-guide`, modo compacto para pantallas pequeñas y modal JPG HD.
-- `js/leyendas-data.js`: Base cultural de las 21 obras (`targetIndex: 0..20`, significados, historias, autores y rutas).
-- `js/ar-components.js`: Componentes Three.js/A-Frame (`mural-aura` con textura compartida, `holo-projector`, `ar-plaque`) y shaders GLSL (`stacked-alpha`, `chromakey`).
-- `js/ar-characters-3d.js`: Motor 2.5D que carga los 22 recortes reales del mural (`assets/personajes_webp/` con respaldo `personajes_png/`).
-- `js/frame-renderer.js`: Renderizador Canvas 2D del marco fino del Oriente Boliviano y el Escudo Oficial del Colegio Británico.
-- `js/photo-animator.js`: Cliente del proxy seguro Cloudflare Worker y exportador JPG HD (`0.95`).
-- `js/app.js`: Orquestador de cámara dual, detección MindAR, Estudio Selfie (`1.5–2.0 m`), contador de accesos y candado de privacidad.
-- `scripts/verify_project.mjs` y `.github/workflows/ci.yml`: Suite de verificación automatizada (`npm test`) y CI continuo en GitHub Actions.
-- `assets/`: `targets.mind` (21 obras), `escudo-cb.*`, `personajes_png/` y `personajes_webp/` (22 elementos), `videos/alpha/` (7 MP4 sin fondo), `galeria/01..21.jpg` y `targets_referencia/`.
-- `generar_qr.py` e `INICIAR_SERVIDOR_LOCAL.bat`: Utilidades para pruebas locales y QR imprimible.
+- **Reconocimiento AR de las 21 Obras del Mural (`targets.mind` + `ar-character-3d` 2.5D):**
+  - Al enfocar cualquiera de las **21 obras pintadas por los estudiantes**, su recorte real emerge del muro en relieve 2.5D con curvatura escultórica, sombra proyectada, chispas doradas y placa artesanal generada bajo demanda en VRAM (`ar-plaque`).
+  - **Carga diferida inteligente y WebP universal:** En el arranque se descargan `0` texturas de personajes; cada recorte WebP (`~45 KB`) y su placa HD se cargan únicamente al detectar esa obra o al seleccionarla en el Estudio Selfie (ahorrando `~8,3 MB` de datos móviles en iPhone/Android).
+- **7 Hologramas Estudiantiles sin Fondo + Candado de Privacidad (Ley N.º 548):**
+  - En las 7 obras con exposición oral (`targetIndex: 0, 2, 4, 5, 6, 7 y 16`), el botón **«Ver Holograma (sin fondo)»** materializa a los estudiantes mediante el shader GLSL `stacked-alpha` con haz de teletransporte y audio limpio (`-14 LUFS`).
+  - Mientras un holograma estudiantil está activo, el obturador (`#capture-btn`) se bloquea automáticamente con candado visual y aviso explicativo.
+- **Estudio Foto / Selfie 2.5D con Guía de Distancia (`#pose-distance-guide`):**
+  - Permite posar con cualquiera de los **22 elementos del mural** en cámara trasera (`1,5–2,0 m`) o frontal/selfie (`~1 m`), con recuadro visual **«Párate aquí»**, arrastre táctil, escala (`-`/`+`), rotación y liberación garantizada de `MediaStream` al alternar cámaras.
+- **Marco Artesanal del Oriente Boliviano + Transformación IA en JPG HD (`0.95`):**
+  - Moldura esbelta (`~2,2 %`) en madera de tajibo/mara, guarda tejida chiquitana/guaraní, medallones con **Cruz Potenzada**, **Escudo Oficial del Colegio Británico** y **Flor de Patujú**.
+  - Tres estilos artísticos opcionales con Gemini (**Mural Cruceño**, **Leyenda Mágica** y **Animación 3D Pixar**) con consentimiento informado previo, cancelación inmediata por `AbortController` y liberación explícita de memoria de `<canvas>` en iOS.
+- **Seguridad, Accesibilidad WCAG 2.2 AA y Modo Museo sin Cámara:**
+  - Política `Content-Security-Policy` declarativa en `index.html`, `privacidad.html` y `404.html` (con hash SHA-256 exacto), aislamiento modal `inert` para lectores de pantalla, objetivos táctiles `>= 28–44 px`, soporte de `prefers-reduced-motion` y catálogo completo utilizable incluso sin cámara.
 
 ---
 
-## Cómo Probarla Ahora Mismo (en 1 Clic en PC)
+## Catálogo Completo de las 21 Obras en `targets.mind` (`0..20`)
 
-1. Haz doble clic en **`INICIAR_SERVIDOR_LOCAL.bat`** (abrirá `http://localhost:8080`).
-2. Acepta el permiso de cámara web (o explora el botón **Explorar Museo** sin cámara).
-3. Abre en tu celular o imprime cualquiera de las imágenes de **`assets/targets_referencia/`** (por ejemplo `00_El_Carreton_de_la_Otra_Vida.jpg`) y muéstrala frente a la cámara.
+| `targetIndex` | Panel Mural | Obra del Mural | Categoría | Experiencia AR en Muro |
+|---:|---:|---|---|---|
+| `0` | 17 | **El Carretón de la Otra Vida** | Leyenda Tradicional | Relieve 2.5D + Holograma estudiantil (Britany Franco y Natasha Suárez) |
+| `1` | 15 | **La Viudita** | Leyenda Urbana | Relieve 2.5D (La Viudita; + El Bohemio en Estudio Selfie) |
+| `2` | 14 | **El Jichi** | Mito Ecológico | Relieve 2.5D + Holograma estudiantil (José Nicolás) |
+| `3` | 13 | **El Duende** | Leyenda Folclórica | Relieve 2.5D (El Duende del Sombrero de Saó) |
+| `4` | 16 | **El Guajojó** | Leyenda Chiquitana | Relieve 2.5D + Holograma estudiantil (Brenda Alvarado) |
+| `5` | 06 | **El Angelito Chiquitano** | Arte Misional | Relieve 2.5D + Holograma estudiantil (Sara Aranda, Benjamín Suárez y Teo Saucedo) |
+| `6` | 01 | **El Tajibo Amarillo** | Flora Emblemática | Relieve 2.5D + Holograma estudiantil (Diana Salinas) |
+| `7` | 11 | **Ley del Cruceño: La Hospitalidad** | Identidad Cultural | Relieve 2.5D + Holograma estudiantil (Sara Álvarez y Samantha Torres) |
+| `8` | 02 | **Monumento a Cañoto** | Monumento Histórico | Relieve 2.5D (José Manuel Baca «Cañoto», obra de David Paz Ramos) |
+| `9` | 03 | **Monumento al Chiriguano** | Monumento Histórico | Relieve 2.5D (Guerrero guaraní, obra de David Paz Ramos) |
+| `10` | 04 | **Monumento a la Madre India** | Monumento Histórico | Relieve 2.5D (Maternidad indígena, obra de David Paz Ramos) |
+| `11` | 05 | **El Tucán Toco** | Fauna del Oriente | Relieve 2.5D (*Ramphastos toco* con animación de vuelo) |
+| `12` | 07 | **Máscaras de los Abuelos Chiquitanos** | Tradición / Folclore | Relieve 2.5D (Danza tradicional chiquitana) |
+| `13` | 08 | **La Paraba Azul y Amarilla** | Identidad Institucional | Relieve 2.5D (*Ara ararauna* + emblema Colegio Británico) |
+| `14` | 09 | **La Cruz Potenzada** | Símbolo Cruceño | Relieve 2.5D (Emblema heráldico de Santa Cruz) |
+| `15` | 10 | **Monumento al Cristo Redentor** | Hito Histórico | Relieve 2.5D (Escultura de Emiliano Luján, 1961) |
+| `16` | 12 | **Catedral Basílica Menor de San Lorenzo** | Patrimonio Religioso | Relieve 2.5D + Holograma estudiantil (Lucía Cárdenas) |
+| `17` | 18 | **El Mojón con Cara** | Leyenda Costumbrista | Relieve 2.5D (Poste colonial tallado en madera de cuchi) |
+| `18` | 19 | **La Flor del Patujú** | Flora Patria | Relieve 2.5D (*Heliconia rostrata*, D.S. N.º 22482) |
+| `19` | 20 | **El Toborochi** | Mito Guaraní | Relieve 2.5D (*Ceiba speciosa*, leyenda de Araverá) |
+| `20` | 21 | **El Bibosi en Motacú** | Leyenda de la Campiña | Relieve 2.5D (Simbiosis del bibosi y la palmera motacú) |
 
 ---
 
-## Cómo Probarla en Celular por Wi-Fi (HTTPS Obligatorio)
+## Arquitectura de Archivos
 
-Los navegadores móviles (`iOS Safari` y `Android Chrome`) exigen HTTPS para acceder a la cámara:
-1. Ejecuta `INICIAR_SERVIDOR_LOCAL.bat` (puerto `8080`).
-2. En otra terminal ejecuta:
-   ```bash
-   npx cloudflared tunnel --url http://localhost:8080
-   ```
-3. Abre la URL `https://....trycloudflare.com` en tu teléfono y apunta a la pantalla o directamente al mural del colegio.
+- `index.html`, `privacidad.html`, `404.html`: Escena WebAR (`21` targets), política de privacidad transparente (4 claves técnicas documentadas) y página 404 portátil para GitHub Pages, servidor local o Vercel.
+- `css/styles.css`: Diseño *mobile-first* con fallbacks `vh`/`dvh`, objetivos táctiles WCAG 2.2 AA, `:focus-visible` y modo compacto para pantallas pequeñas.
+- `js/leyendas-data.js`: Catálogo cultural e histórico verificado de las 21 obras (`targetIndex: 0..20`).
+- `js/ar-components.js`: Parche `preserveDrawingBuffer: true` para A-Frame 1.5.0, shader GLSL `stacked-alpha` con reloj autónomo, `mural-aura`, `holo-projector` y `ar-plaque` con carga diferida.
+- `js/ar-characters-3d.js`: Motor 2.5D con carga WebP bajo demanda, respaldo PNG y geometrías compartidas.
+- `js/frame-renderer.js`: Renderizador Canvas 2D del marco artesanal fino y Escudo Oficial del Colegio Británico.
+- `js/photo-animator.js`: Cliente del proxy Cloudflare Worker con cancelación `AbortSignal` y liberación de memoria Canvas.
+- `js/app.js`: Orquestador de cámara dual segura, detección multi-target con token anti-carrera, aislamiento modal `inert`, Estudio Selfie y candado de privacidad.
+- `scripts/verify_project.mjs` y `.github/workflows/ci.yml`: Suite CI sin dependencias externas (`npm test`) que valida sintaxis JS/Worker, CSP + SHA-256, `renderer` A-Frame, 0 activos huérfanos, 0 secretos, integridad `.git/` y cláusula Ley N.º 548.
 
 ---
 
-## Despliegue Gratis Definitivo (GitHub Pages o Vercel) y QR
+## Ejecución Local y Pruebas
 
-### GitHub Pages
-1. Sube todo el contenido de `06_WEB_AR_MURAL/` a un repositorio de GitHub (`main` / raíz).
-2. Activa **Settings → Pages → Deploy from branch (`main` / `/ (root)`)**.
-3. Abre la URL HTTPS generada (por ejemplo `https://andialuis.github.io/mural-leyendas-santa-cruz-ar/`).
-
-### Vercel
-1. Ejecuta `npx vercel --prod` dentro de `06_WEB_AR_MURAL/` o importa el repositorio en [vercel.com](https://vercel.com).
-
-### Generar el Código QR para el Mural
-Ejecuta en esta carpeta pasando tu URL publicada:
+### 1. Servidor local en PC (`127.0.0.1:8080`)
+Haz doble clic en **`INICIAR_SERVIDOR_LOCAL.bat`** (escucha únicamente en `127.0.0.1:8080` sin exponer tu equipo en redes Wi-Fi públicas) o ejecuta:
 ```bash
-python generar_qr.py https://tu-url-publicada.github.io/mural-leyendas-santa-cruz-ar/
+python -m http.server 8080 --bind 127.0.0.1
 ```
-Se generará `QR_Mural_AR.png` en alta resolución listo para imprimir y colocar junto al mural.
+
+### 2. Prueba en teléfono móvil por HTTPS
+```bash
+npx cloudflared tunnel --url http://localhost:8080
+```
+
+### 3. Ejecutar suite de verificación de calidad
+```bash
+npm test
+```
+
+### 4. Generar código QR imprimible
+```bash
+python generar_qr.py https://andialuis.github.io/mural-leyendas-santa-cruz-ar/
+```
+
+---
+
+## Licencia y Protección de Menores (Ley N.º 548)
+
+El **código fuente de software** de esta aplicación se distribuye bajo licencia **MIT** ([`LICENSE`](LICENSE)). Los **videos y voces de estudiantes**, el **Escudo Oficial del Colegio Británico** y las **fotografías/recortes de las obras artísticas** están **excluidos de la licencia MIT** y mantienen todos sus derechos reservados para uso educativo institucional conforme a la **Ley N.º 548 (Código Niña, Niño y Adolescente de Bolivia)**.

@@ -1,8 +1,8 @@
 /**
- * Mural AR — Componentes y Shaders A-Frame / Three.js
- * - Utilidades compartidas (safeRoundRect, isHierarchyVisible, VideoTexture cache)
- * - Shaders GLSL: chromakey y stacked-alpha (holograma + teletransporte 2D)
- * - Componentes 3D: mural-aura (textura compartida), holo-projector y ar-plaque
+ * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.18)
+ * - Utilidades compartidas (safeRoundRect, isHierarchyVisible, VideoTexture cache, prefersReducedMotion)
+ * - Shader GLSL: stacked-alpha (holograma + teletransporte 2D con reloj autónomo desacoplado)
+ * - Componentes 3D: mural-aura (textura compartida), holo-projector y ar-plaque (carga diferida en VRAM)
  */
 (function () {
   "use strict";
@@ -12,6 +12,16 @@
     while (cur) {
       if (!cur.visible) return false;
       cur = cur.parent;
+    }
+    return true;
+  }
+
+  function isEntityActivelyShown(el) {
+    if (!el || !el.object3D || !isHierarchyVisible(el.object3D)) return false;
+    if (typeof el.closest === "function") {
+      if (el.closest('[visible="false"]')) return false;
+      const targetHost = el.closest(".mural-target");
+      if (targetHost && targetHost.dataset.tracked !== "true") return false;
     }
     return true;
   }
@@ -30,21 +40,70 @@
     ctx.closePath();
   }
 
+  const reducedMotionQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+
+  function prefersReducedMotion() {
+    return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+
   const activeHoloMaterials = new Set();
   let holoBeamStartMs = 0;
+  let lastHoloTickTime = -1;
 
   function triggerHoloTeleport() {
     holoBeamStartMs = performance.now();
   }
 
+  function computeHoloBeamProgress() {
+    if (prefersReducedMotion()) return 1.25;
+    if (holoBeamStartMs <= 0) return 1.25;
+    const elapsedTeleport = Math.max(0.0, performance.now() - holoBeamStartMs - 180.0);
+    return Math.min(1.25, Math.max(0.0, elapsedTeleport / 2050.0));
+  }
+
+  function syncHoloUniforms(timeMs) {
+    if (activeHoloMaterials.size === 0 || timeMs === lastHoloTickTime) return;
+    lastHoloTickTime = timeMs;
+    const sec = (timeMs || 0) * 0.001;
+    const beamProg = computeHoloBeamProgress();
+    activeHoloMaterials.forEach((mat) => {
+      if (mat && mat.uniforms) {
+        if (mat.uniforms.uTime) mat.uniforms.uTime.value = sec;
+        if (mat.uniforms.uBeam) mat.uniforms.uBeam.value = beamProg;
+      }
+    });
+  }
+
   window.MURAL_AR_UTILS = {
     isHierarchyVisible,
+    isEntityActivelyShown,
     safeRoundRect,
     triggerHoloTeleport,
+    prefersReducedMotion,
   };
 
   if (typeof AFRAME === "undefined") return;
   const THREE = AFRAME.THREE;
+
+  // Parche para A-Frame 1.5.0: setupRenderer() omite reenviar preserveDrawingBuffer: true a THREE.WebGLRenderer.
+  // Forzamos preserveDrawingBuffer: true únicamente sobre el canvas principal (.a-canvas) para capturas seguras en iOS Safari / Metal.
+  if (typeof HTMLCanvasElement !== "undefined" && !HTMLCanvasElement.prototype.__muralPreservePatched) {
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+      if (
+        (type === "webgl" || type === "webgl2" || type === "experimental-webgl") &&
+        this.classList &&
+        this.classList.contains("a-canvas")
+      ) {
+        attrs = Object.assign({}, attrs || {}, { preserveDrawingBuffer: true });
+      }
+      return origGetContext.call(this, type, attrs);
+    };
+    HTMLCanvasElement.prototype.__muralPreservePatched = true;
+  }
 
   const sharedVideoTextures = new WeakMap();
   function getSharedVideoTexture(videoEl) {
@@ -67,12 +126,14 @@
     spriteCanvas.width = 64;
     spriteCanvas.height = 64;
     const sctx = spriteCanvas.getContext("2d");
-    const grad = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.35, "rgba(255,255,255,0.7)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    sctx.fillStyle = grad;
-    sctx.fillRect(0, 0, 64, 64);
+    if (sctx) {
+      const grad = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.35, "rgba(255,255,255,0.7)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 64, 64);
+    }
     sharedAuraSpriteTex = new THREE.CanvasTexture(spriteCanvas);
     return sharedAuraSpriteTex;
   }
@@ -84,61 +145,21 @@
     c.width = 64;
     c.height = 256;
     const g = c.getContext("2d");
-    const grad = g.createLinearGradient(0, 256, 0, 0);
-    grad.addColorStop(0.0, "rgba(34, 211, 238, 0.36)");
-    grad.addColorStop(0.28, "rgba(52, 211, 153, 0.12)");
-    grad.addColorStop(0.75, "rgba(34, 211, 238, 0.0)");
-    grad.addColorStop(1.0, "rgba(34, 211, 238, 0.0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 256);
+    if (g) {
+      const grad = g.createLinearGradient(0, 256, 0, 0);
+      grad.addColorStop(0.0, "rgba(34, 211, 238, 0.36)");
+      grad.addColorStop(0.28, "rgba(52, 211, 153, 0.12)");
+      grad.addColorStop(0.75, "rgba(34, 211, 238, 0.0)");
+      grad.addColorStop(1.0, "rgba(34, 211, 238, 0.0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 256);
+    }
     sharedConeTex = new THREE.CanvasTexture(c);
     sharedConeTex.colorSpace = THREE.SRGBColorSpace;
     return sharedConeTex;
   }
 
-  // 1. Shader opcional Chroma Key para videos MP4 con fondo verde sólido
-  if (!AFRAME.shaders.chromakey) {
-    AFRAME.registerShader("chromakey", {
-      schema: {
-        src: { type: "map" },
-        color: { default: { x: 0.05, y: 0.85, z: 0.15 }, type: "vec3", is: "uniform" },
-        threshold: { default: 0.35, type: "number", is: "uniform" },
-      },
-      init: function (data) {
-        const texture = new THREE.VideoTexture(data.src);
-        texture.minFilter = THREE.LinearFilter;
-        texture.colorSpace = THREE.SRGBColorSpace;
-        this.material = new THREE.ShaderMaterial({
-          transparent: true,
-          uniforms: {
-            tex: { value: texture },
-            keyColor: { value: new THREE.Color(data.color.x, data.color.y, data.color.z) },
-            threshold: { value: data.threshold },
-          },
-          vertexShader: `
-            varying vec2 vUv;
-            void main() {
-              vUv = uv;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform sampler2D tex;
-            uniform vec3 keyColor;
-            uniform float threshold;
-            varying vec2 vUv;
-            void main() {
-              vec4 c = texture2D(tex, vUv);
-              if (length(c.rgb - keyColor) < threshold) discard;
-              gl_FragColor = c;
-            }
-          `,
-        });
-      },
-    });
-  }
-
-  // 1b. Shader Stacked-Alpha Holograma + Teletransporte (compatible iOS Safari + Android Chrome)
+  // 1. Shader Stacked-Alpha Holograma + Teletransporte (compatible iOS Safari + Android Chrome)
   // Mitad superior (v: 0.502..0.998) = RGB | Mitad inferior (v: 0.002..0.498) = Máscara Alpha
   if (!AFRAME.shaders["stacked-alpha"]) {
     AFRAME.registerShader("stacked-alpha", {
@@ -256,6 +277,15 @@
     });
   }
 
+  // Sistema ligero de escena para mantener actualizados los uniforms GLSL de stacked-alpha sin depender de holo-projector
+  if (!AFRAME.systems["holo-uniform-clock"]) {
+    AFRAME.registerSystem("holo-uniform-clock", {
+      tick: function (time) {
+        syncHoloUniforms(time);
+      },
+    });
+  }
+
   // 2. Componente 3D 'mural-aura': partículas doradas y esmeraldas con textura compartida
   if (!AFRAME.components["mural-aura"]) {
     AFRAME.registerComponent("mural-aura", {
@@ -300,7 +330,8 @@
         this.el.setObject3D("mesh", this.points);
       },
       tick: function (time, timeDelta) {
-        if (!this.points || !timeDelta || !isHierarchyVisible(this.el.object3D)) return;
+        if (!this.points || !timeDelta || !isEntityActivelyShown(this.el)) return;
+        if (prefersReducedMotion()) return;
         const dt = Math.min(timeDelta / 1000, 0.05);
         const pos = this.points.geometry.attributes.position;
         for (let i = 0; i < this.data.count; i++) {
@@ -321,7 +352,7 @@
     });
   }
 
-  // 2b. Proyector holográfico 3D en base + reloj uniforme para teletransporte GLSL
+  // 2b. Proyector holográfico 3D en base
   if (!AFRAME.components["holo-projector"]) {
     AFRAME.registerComponent("holo-projector", {
       init: function () {
@@ -393,23 +424,15 @@
       },
       tick: function (time) {
         if (!this.root || !isHierarchyVisible(this.el.object3D)) return;
+        syncHoloUniforms(time);
         const sec = (time || 0) * 0.001;
-        this.outerRing.rotation.z = sec * 1.1;
-        this.innerRing.rotation.z = -sec * 1.65;
-        this.coneMesh.rotation.y = sec * 0.35;
-
-        const elapsedTeleport = holoBeamStartMs > 0 ? Math.max(0.0, performance.now() - holoBeamStartMs - 180.0) : -1;
-        const beamProg =
-          holoBeamStartMs > 0 ? Math.min(1.25, Math.max(0.0, elapsedTeleport / 2050.0)) : 1.25;
-        const pulse = beamProg < 1.12 ? 0.82 : 0.42 + 0.12 * Math.sin(sec * 3.0);
-        this.coneMesh.material.opacity = pulse;
-
-        activeHoloMaterials.forEach((mat) => {
-          if (mat && mat.uniforms) {
-            if (mat.uniforms.uTime) mat.uniforms.uTime.value = sec;
-            if (mat.uniforms.uBeam) mat.uniforms.uBeam.value = beamProg;
-          }
-        });
+        const beamProg = computeHoloBeamProgress();
+        if (!prefersReducedMotion()) {
+          this.outerRing.rotation.z = sec * 1.1;
+          this.innerRing.rotation.z = -sec * 1.65;
+          this.coneMesh.rotation.y = sec * 0.35;
+        }
+        this.coneMesh.material.opacity = beamProg < 1.12 ? 0.82 : 0.42 + 0.12 * Math.sin(sec * 3.0);
       },
       remove: function () {
         if (!this.root) return;
@@ -423,7 +446,7 @@
     });
   }
 
-  // 3. Componente 3D 'ar-plaque': placa artesanal en Canvas HD con descarga limpia en remove()
+  // 3. Componente 3D 'ar-plaque': placa artesanal en Canvas HD con generación diferida bajo demanda (ahorra ~20.5 MB VRAM al iniciar)
   if (!AFRAME.components["ar-plaque"]) {
     AFRAME.registerComponent("ar-plaque", {
       schema: {
@@ -431,10 +454,16 @@
         tag: { type: "string", default: "LEYENDA" },
       },
       init: function () {
+        this.plaqueTex = null;
+        this.onObjSet = null;
+      },
+      buildPlaqueTexture: function () {
+        if (this.plaqueTex) return;
         const canvas = document.createElement("canvas");
         canvas.width = 1024;
         canvas.height = 248;
         const ctx = canvas.getContext("2d");
+        if (!ctx) return;
 
         const bgGrad = ctx.createLinearGradient(0, 0, 1024, 248);
         bgGrad.addColorStop(0, "rgba(18, 42, 34, 0.94)");
@@ -500,6 +529,11 @@
           this.onObjSet = () => applyTex();
           this.el.addEventListener("object3dset", this.onObjSet, { once: true });
         }
+      },
+      tick: function () {
+        if (this.plaqueTex) return;
+        if (!isEntityActivelyShown(this.el)) return;
+        this.buildPlaqueTexture();
       },
       remove: function () {
         if (this.onObjSet) {

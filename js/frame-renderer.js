@@ -8,7 +8,7 @@
 
   const escudoCrestImg = new Image();
   escudoCrestImg.crossOrigin = "anonymous";
-  escudoCrestImg.src = "./assets/escudo-cb.png";
+  escudoCrestImg.src = "./assets/escudo-cb.png?v=2.18";
 
   function safeRoundRect(ctx, x, y, w, h, r) {
     if (window.MURAL_AR_UTILS && typeof window.MURAL_AR_UTILS.safeRoundRect === "function") {
@@ -427,7 +427,10 @@
     draw: drawArtisanalOrienteFrame,
     onCrestLoad: (cb) => {
       if (typeof cb !== "function") return;
-      if (escudoCrestImg.complete && escudoCrestImg.naturalWidth > 0) cb();
+      if (escudoCrestImg.complete && escudoCrestImg.naturalWidth > 0) {
+        cb();
+        return;
+      }
       escudoCrestImg.addEventListener("load", cb, { once: true });
     },
   };

@@ -1,8 +1,8 @@
 /**
- * Motor 2.5D de Personajes Reales del Mural (Three.js + A-Frame)
- * Carga los recortes PNG transparentes extraidos de las pinturas reales del mural
- * del Colegio Britanico y los anima con relieve 2.5D (extrusión de profundidad,
- * sombra proyectada sobre la pared, deformación de malla en tiempo real y chispas magicas).
+ * Motor 2.5D de Personajes Reales del Mural (Three.js + A-Frame) — v2.18
+ * - Prioriza WebP nativo en iOS Safari, Android Chrome y escritorio con fallback automático a PNG (ahorra ~8.3 MB en iPhone)
+ * - Carga diferida bajo demanda al mostrarse el target o el Estudio Selfie (0 descargas bloqueantes en arranque)
+ * - Geometrías auxiliares compartidas (chispas y pedestal) y soporte de prefers-reduced-motion
  */
 (function () {
   "use strict";
@@ -12,14 +12,6 @@
 
   const PNG_BASE = "./assets/personajes_png/";
   const WEBP_BASE = "./assets/personajes_webp/";
-  const SUPPORTS_WEBP = (() => {
-    try {
-      const c = document.createElement("canvas");
-      return !!(c.getContext && c.toDataURL("image/webp").indexOf("data:image/webp") === 0);
-    } catch (_) {
-      return false;
-    }
-  })();
 
   const CHARACTER_CATALOG = [
     { id: "duende", label: "El Duende", file: "05_duende.png", targetIndex: 3, accent: "#fbbf24", style: "mischief" },
@@ -70,13 +62,22 @@
     20: "bibosi",
   };
 
+  // Geometrías singleton compartidas (nunca se destruyen al desmontar instancias individuales)
+  const SHARED_RING_GEO = new THREE.TorusGeometry(0.28, 0.009, 8, 36);
+  const SHARED_DISC_GEO = new THREE.CircleGeometry(0.27, 28);
+  const SHARED_SPARK_GEO = new THREE.SphereGeometry(0.011, 6, 6);
+  const SHARED_GEOMETRIES = new Set([SHARED_RING_GEO, SHARED_DISC_GEO, SHARED_SPARK_GEO]);
+
   const textureLoader = new THREE.TextureLoader();
   const textureCache = new Map();
 
+  /**
+   * Carga WebP como formato primario universal (soportado por Safari iOS >= 14, Chrome, Edge y Firefox)
+   * con respaldo automático al PNG original si el decodificador falla.
+   */
   function loadMuralCutoutTexture(fileName, onReady) {
     const pngUrl = PNG_BASE + fileName;
     const webpUrl = WEBP_BASE + fileName.replace(/\.png$/i, ".webp");
-    const primaryUrl = SUPPORTS_WEBP ? webpUrl : pngUrl;
     let entry = textureCache.get(pngUrl);
     if (!entry) {
       entry = { texture: null, loaded: false, width: 1, height: 1, callbacks: [] };
@@ -95,28 +96,22 @@
         entry.callbacks = [];
       };
       const tex = textureLoader.load(
-        primaryUrl,
+        webpUrl,
         applyLoadedTex,
         undefined,
         () => {
-          if (primaryUrl !== pngUrl) {
-            const fbImg = new Image();
-            fbImg.crossOrigin = "anonymous";
-            fbImg.onload = () => {
-              tex.image = fbImg;
-              applyLoadedTex(tex);
-            };
-            fbImg.onerror = () => {
-              entry.loaded = true;
-              entry.callbacks.forEach((cb) => cb(entry));
-              entry.callbacks = [];
-            };
-            fbImg.src = pngUrl;
-          } else {
+          const fbImg = new Image();
+          fbImg.crossOrigin = "anonymous";
+          fbImg.onload = () => {
+            tex.image = fbImg;
+            applyLoadedTex(tex);
+          };
+          fbImg.onerror = () => {
             entry.loaded = true;
             entry.callbacks.forEach((cb) => cb(entry));
             entry.callbacks = [];
-          }
+          };
+          fbImg.src = pngUrl;
         }
       );
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -137,7 +132,7 @@
   function makePedestalAura(accentHex) {
     const g = new THREE.Group();
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.28, 0.009, 8, 36),
+      SHARED_RING_GEO,
       new THREE.MeshBasicMaterial({
         color: accentHex,
         transparent: true,
@@ -149,7 +144,7 @@
     g.add(ring);
 
     const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.27, 28),
+      SHARED_DISC_GEO,
       new THREE.MeshBasicMaterial({
         color: accentHex,
         transparent: true,
@@ -167,7 +162,6 @@
   function makeSparkleField(accentHex) {
     const group = new THREE.Group();
     const sparks = [];
-    const sphereGeo = new THREE.SphereGeometry(0.011, 6, 6);
     const goldMat = new THREE.MeshBasicMaterial({
       color: 0xfde047,
       transparent: true,
@@ -180,7 +174,7 @@
     });
 
     for (let i = 0; i < 12; i++) {
-      const mesh = new THREE.Mesh(sphereGeo, i % 2 === 0 ? goldMat : accentMat);
+      const mesh = new THREE.Mesh(SHARED_SPARK_GEO, i % 2 === 0 ? goldMat : accentMat);
       const angle = (i / 12) * Math.PI * 2;
       const radius = 0.24 + (i % 3) * 0.08;
       const yBase = -0.25 + (i / 11) * 0.52;
@@ -190,8 +184,15 @@
     return { group, sparks };
   }
 
+  function isReducedMotionPreferred() {
+    if (window.MURAL_AR_UTILS && typeof window.MURAL_AR_UTILS.prefersReducedMotion === "function") {
+      return window.MURAL_AR_UTILS.prefersReducedMotion();
+    }
+    return false;
+  }
+
   /**
-   * Construye el personaje 2.5D deformable a partir del recorte PNG del mural.
+   * Construye el personaje 2.5D deformable con carga de textura bajo demanda (ensureTexture).
    */
   function buildCutoutCharacter(meta) {
     const root = new THREE.Group();
@@ -206,10 +207,9 @@
     const geomShadow = new THREE.PlaneGeometry(0.68, 0.78, 12, 16);
 
     let destroyed = false;
-    const textureEntry = loadMuralCutoutTexture(meta.file);
+    let textureRequested = false;
 
     const matFront = new THREE.MeshBasicMaterial({
-      map: textureEntry.texture,
       transparent: true,
       alphaTest: 0.04,
       side: THREE.DoubleSide,
@@ -217,7 +217,6 @@
 
     const rimColor = new THREE.Color(meta.accent || "#f59e0b").lerp(new THREE.Color(0x1f1408), 0.72);
     const matRim = new THREE.MeshBasicMaterial({
-      map: textureEntry.texture,
       color: rimColor,
       transparent: true,
       alphaTest: 0.06,
@@ -226,7 +225,6 @@
     });
 
     const matShadow = new THREE.MeshBasicMaterial({
-      map: textureEntry.texture,
       color: 0x051114,
       transparent: true,
       alphaTest: 0.07,
@@ -301,19 +299,28 @@
       aura.group.scale.set(Math.max(0.75, scaleX), 1, Math.max(0.75, scaleY * 0.9));
     }
 
-    if (textureEntry.loaded) {
-      applyAspectRatio(textureEntry.width, textureEntry.height);
-    } else {
-      textureEntry.callbacks.push(() => {
+    function ensureTexture() {
+      if (textureRequested || destroyed) return;
+      textureRequested = true;
+      const textureEntry = loadMuralCutoutTexture(meta.file, (readyEntry) => {
         if (destroyed) return;
-        applyAspectRatio(textureEntry.width, textureEntry.height);
+        applyAspectRatio(readyEntry.width, readyEntry.height);
         matFront.needsUpdate = true;
         matRim.needsUpdate = true;
         matShadow.needsUpdate = true;
       });
+      matFront.map = textureEntry.texture;
+      matRim.map = textureEntry.texture;
+      matShadow.map = textureEntry.texture;
+      matFront.needsUpdate = true;
+      matRim.needsUpdate = true;
+      matShadow.needsUpdate = true;
     }
 
     function animate(t) {
+      ensureTexture();
+      const motionScale = isReducedMotionPreferred() ? 0.2 : 1.0;
+
       const posFront = geomFront.attributes.position;
       const posRim = geomRim.attributes.position;
       const posShadow = geomShadow.attributes.position;
@@ -328,44 +335,42 @@
       for (let i = 0; i < arrF.length; i += 3) {
         const bx = baseFront[i];
         const by = baseFront[i + 1];
-        const nx = bx / halfW; // -1 .. 1
-        const ny = by / halfH; // -1 .. 1
-        const v = ny * 0.5 + 0.5; // 0 bottom .. 1 top
+        const nx = bx / halfW;
+        const ny = by / halfH;
+        const v = ny * 0.5 + 0.5;
 
-        // Curvatura escultórica 2.5D permanente (relieve convexo)
         const radial = Math.max(0, 1 - (nx * nx * 0.68 + (ny - 0.08) * (ny - 0.08) * 0.52));
         let dx = 0;
         let dy = 0;
         let dz = radial * 0.046;
 
         if (style === "serpent") {
-          dz += Math.sin(nx * 3.8 - t * 3.3) * 0.052;
-          dy += Math.sin(nx * 3.2 - t * 3.3) * 0.024;
+          dz += Math.sin(nx * 3.8 - t * 3.3) * 0.052 * motionScale;
+          dy += Math.sin(nx * 3.2 - t * 3.3) * 0.024 * motionScale;
         } else if (style === "wing") {
           const wingSpan = Math.pow(Math.abs(nx), 1.35);
-          dz += wingSpan * Math.sin(t * 4.4) * 0.088;
-          dy += wingSpan * Math.cos(t * 4.4) * 0.022;
+          dz += wingSpan * Math.sin(t * 4.4) * 0.088 * motionScale;
+          dy += wingSpan * Math.cos(t * 4.4) * 0.022 * motionScale;
         } else if (style === "float") {
           const cloakHem = Math.max(0, 1 - v * 1.25);
-          dz += cloakHem * Math.sin(t * 3.5 + nx * 2.8) * 0.062 + v * 0.028;
-          dx += cloakHem * Math.sin(t * 2.6 + by * 4.0) * 0.018;
+          dz += (cloakHem * Math.sin(t * 3.5 + nx * 2.8) * 0.062 + v * 0.028) * motionScale;
+          dx += cloakHem * Math.sin(t * 2.6 + by * 4.0) * 0.018 * motionScale;
         } else if (style === "mischief") {
-          dz += radial * Math.sin(t * 2.8) * 0.032 + v * Math.sin(t * 2.2 + nx * 1.8) * 0.028;
-          dx += Math.sin(t * 2.4 + v * 2.4) * 0.014 * v;
+          dz += (radial * Math.sin(t * 2.8) * 0.032 + v * Math.sin(t * 2.2 + nx * 1.8) * 0.028) * motionScale;
+          dx += Math.sin(t * 2.4 + v * 2.4) * 0.014 * v * motionScale;
         } else if (style === "stride") {
-          dz += Math.sin(nx * 2.6 - t * 3.6) * 0.034;
-          dy += Math.sin(nx * 2.4 + t * 4.2) * 0.016;
+          dz += Math.sin(nx * 2.6 - t * 3.6) * 0.034 * motionScale;
+          dy += Math.sin(nx * 2.4 + t * 4.2) * 0.016 * motionScale;
         } else if (style === "sway") {
           const topWeight = v * v;
-          dx += topWeight * Math.sin(t * 1.9 + nx * 1.4) * 0.038;
-          dz += topWeight * Math.cos(t * 1.7 + nx * 1.6) * 0.044;
+          dx += topWeight * Math.sin(t * 1.9 + nx * 1.4) * 0.038 * motionScale;
+          dz += topWeight * Math.cos(t * 1.7 + nx * 1.6) * 0.044 * motionScale;
         } else if (style === "dance") {
           const swing = Math.sin(t * 3.5 + ny * 2.2);
-          dz += radial * 0.025 + Math.abs(nx) * swing * 0.036;
-          dy += Math.abs(nx) * Math.sin(t * 3.5) * 0.015;
+          dz += radial * 0.025 + Math.abs(nx) * swing * 0.036 * motionScale;
+          dy += Math.abs(nx) * Math.sin(t * 3.5) * 0.015 * motionScale;
         } else {
-          // hero / pulse
-          dz += radial * Math.sin(t * 2.1) * 0.028;
+          dz += radial * Math.sin(t * 2.1) * 0.028 * motionScale;
         }
 
         arrF[i] = bx + dx;
@@ -381,57 +386,56 @@
         const bx = baseShadow[i];
         const by = baseShadow[i + 1];
         const nx = bx / halfW;
-        arrS[i] = bx + Math.sin(t * 1.7 + by * 3.0) * 0.005;
+        arrS[i] = bx + Math.sin(t * 1.7 + by * 3.0) * 0.005 * motionScale;
         arrS[i + 1] = by;
-        arrS[i + 2] = Math.sin(nx * 2.0 - t * 2.0) * 0.01;
+        arrS[i + 2] = Math.sin(nx * 2.0 - t * 2.0) * 0.01 * motionScale;
       }
 
       posFront.needsUpdate = true;
       posRim.needsUpdate = true;
       posShadow.needsUpdate = true;
 
-      // Movimiento global de cuerpo y paralaje 2.5D
       if (style === "float") {
-        holder.position.y = Math.sin(t * 1.85) * 0.038;
-        holder.rotation.y = Math.sin(t * 1.1) * 0.22;
-        holder.rotation.z = Math.sin(t * 1.5) * 0.035;
+        holder.position.y = Math.sin(t * 1.85) * 0.038 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.1) * 0.22 * motionScale;
+        holder.rotation.z = Math.sin(t * 1.5) * 0.035 * motionScale;
       } else if (style === "wing") {
-        holder.position.y = Math.sin(t * 2.3) * 0.035;
-        holder.rotation.y = Math.sin(t * 1.3) * 0.24;
-        holder.rotation.x = Math.sin(t * 2.3) * 0.04;
+        holder.position.y = Math.sin(t * 2.3) * 0.035 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.3) * 0.24 * motionScale;
+        holder.rotation.x = Math.sin(t * 2.3) * 0.04 * motionScale;
       } else if (style === "mischief") {
-        holder.position.y = Math.abs(Math.sin(t * 2.7)) * 0.032;
-        holder.rotation.y = Math.sin(t * 1.85) * 0.26;
-        holder.rotation.z = Math.sin(t * 2.7) * 0.045;
+        holder.position.y = Math.abs(Math.sin(t * 2.7)) * 0.032 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.85) * 0.26 * motionScale;
+        holder.rotation.z = Math.sin(t * 2.7) * 0.045 * motionScale;
       } else if (style === "stride") {
-        holder.position.y = Math.abs(Math.sin(t * 4.4)) * 0.024;
-        holder.rotation.y = Math.sin(t * 1.25) * 0.18;
-        holder.rotation.z = Math.sin(t * 4.4) * 0.032;
+        holder.position.y = Math.abs(Math.sin(t * 4.4)) * 0.024 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.25) * 0.18 * motionScale;
+        holder.rotation.z = Math.sin(t * 4.4) * 0.032 * motionScale;
       } else if (style === "dance") {
-        holder.position.y = Math.abs(Math.sin(t * 3.5)) * 0.034;
-        holder.rotation.y = Math.sin(t * 1.7) * 0.24;
-        holder.rotation.z = Math.sin(t * 3.5) * 0.048;
+        holder.position.y = Math.abs(Math.sin(t * 3.5)) * 0.034 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.7) * 0.24 * motionScale;
+        holder.rotation.z = Math.sin(t * 3.5) * 0.048 * motionScale;
       } else if (style === "sway") {
-        holder.position.y = Math.sin(t * 1.4) * 0.015;
-        holder.rotation.y = Math.sin(t * 1.05) * 0.18;
-        holder.rotation.z = Math.sin(t * 1.4) * 0.025;
+        holder.position.y = Math.sin(t * 1.4) * 0.015 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.05) * 0.18 * motionScale;
+        holder.rotation.z = Math.sin(t * 1.4) * 0.025 * motionScale;
       } else {
-        holder.position.y = Math.sin(t * 1.7) * 0.024;
-        holder.rotation.y = Math.sin(t * 1.15) * 0.21;
+        holder.position.y = Math.sin(t * 1.7) * 0.024 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.15) * 0.21 * motionScale;
       }
 
-      aura.ring.rotation.z = t * 0.85;
-      aura.ring.material.opacity = 0.42 + 0.18 * Math.sin(t * 2.5);
+      aura.ring.rotation.z = t * 0.85 * motionScale;
+      aura.ring.material.opacity = 0.42 + 0.18 * Math.sin(t * 2.5) * motionScale;
 
       for (let i = 0; i < sparkles.sparks.length; i++) {
         const sp = sparkles.sparks[i];
-        const a = sp.angle + t * sp.speed;
+        const a = sp.angle + t * sp.speed * motionScale;
         sp.mesh.position.set(
           Math.cos(a) * sp.radius,
-          sp.yBase + Math.sin(t * 1.9 + sp.phase) * 0.05,
+          sp.yBase + Math.sin(t * 1.9 + sp.phase) * 0.05 * motionScale,
           Math.sin(a) * 0.12 + 0.04
         );
-        const s = 0.65 + 0.45 * Math.sin(t * 3.4 + sp.phase);
+        const s = 0.65 + 0.45 * Math.sin(t * 3.4 + sp.phase) * motionScale;
         sp.mesh.scale.setScalar(s);
       }
     }
@@ -439,6 +443,7 @@
     return {
       root,
       animate,
+      ensureTexture,
       dispose: () => {
         destroyed = true;
         geomFront.dispose();
@@ -447,20 +452,22 @@
         matFront.dispose();
         matRim.dispose();
         matShadow.dispose();
-        // No disponemos textureEntry.texture porque vive compartida en textureCache
       },
     };
   }
 
-  function isHierarchyVisible(obj) {
-    if (window.MURAL_AR_UTILS && typeof window.MURAL_AR_UTILS.isHierarchyVisible === "function") {
-      return window.MURAL_AR_UTILS.isHierarchyVisible(obj);
+  function isEntityActivelyShown(el) {
+    if (window.MURAL_AR_UTILS && typeof window.MURAL_AR_UTILS.isEntityActivelyShown === "function") {
+      return window.MURAL_AR_UTILS.isEntityActivelyShown(el);
     }
-    let cur = obj;
+    if (!el || !el.object3D) return false;
+    let cur = el.object3D;
     while (cur) {
       if (!cur.visible) return false;
       cur = cur.parent;
     }
+    const targetHost = typeof el.closest === "function" ? el.closest(".mural-target") : null;
+    if (targetHost && targetHost.dataset.tracked !== "true") return false;
     return true;
   }
 
@@ -472,7 +479,7 @@
     const disposedGeos = new Set();
     const disposedMats = new Set();
     group.traverse((obj) => {
-      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+      if (obj.geometry && !SHARED_GEOMETRIES.has(obj.geometry) && !disposedGeos.has(obj.geometry)) {
         disposedGeos.add(obj.geometry);
         obj.geometry.dispose();
       }
@@ -502,6 +509,9 @@
       update: function (oldData) {
         if (!oldData || oldData.character !== this.data.character) {
           this.mountCharacter();
+          if (this.instance && isEntityActivelyShown(this.el)) {
+            this.instance.ensureTexture();
+          }
         }
         if (this.instance && this.instance.root) {
           this.instance.root.scale.setScalar(this.data.scaleFactor);
@@ -522,7 +532,7 @@
       },
       tick: function (time, delta) {
         if (!this.instance || !this.instance.animate) return;
-        if (!isHierarchyVisible(this.el.object3D)) return;
+        if (!isEntityActivelyShown(this.el)) return;
         const dt = Math.min((delta || 16) / 1000, 0.05);
         this.elapsed += dt;
         this.instance.animate(this.elapsed, dt);
@@ -540,6 +550,10 @@
   window.MURAL_AR_CHARACTERS = {
     catalog: CHARACTER_CATALOG,
     byTargetIndex: TARGET_TO_CHARACTER,
+    preloadCharacter: (id) => {
+      const found = CHARACTER_CATALOG.find((c) => c.id === id);
+      if (found) loadMuralCutoutTexture(found.file);
+    },
     getLabel: (id) => {
       const found = CHARACTER_CATALOG.find((c) => c.id === id);
       return found ? found.label : "Personaje 2.5D";

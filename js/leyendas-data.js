@@ -1,7 +1,7 @@
 /**
  * Base de Datos Cultural Completa — Mural Colegio Británico Santa Cruz
  * Incluye las 21 obras espaciales del mural (9 leyendas + 12 obras culturales/monumentos).
- * targetIndex (0..7) mapea directamente a ./assets/targets.mind compilado.
+ * targetIndex (0..20) mapea directamente a las 21 obras compiladas en ./assets/targets.mind.
  */
 window.MURAL_LEYENDAS = [
   {
@@ -27,7 +27,7 @@ window.MURAL_LEYENDAS = [
     id: "OBR-15",
     orden: 15,
     targetIndex: 1,
-    videoSrc: "./assets/videos/target_1.mp4",
+    videoSrc: null,
     isStackedAlpha: false,
     imagen: "./assets/galeria/15_viudita.jpg",
     titulo: "La Viudita",
@@ -65,7 +65,7 @@ window.MURAL_LEYENDAS = [
     id: "OBR-13",
     orden: 13,
     targetIndex: 3,
-    videoSrc: "./assets/videos/target_3.mp4",
+    videoSrc: null,
     isStackedAlpha: false,
     imagen: "./assets/galeria/13_duende.jpg",
     titulo: "El Duende",

@@ -1,5 +1,5 @@
 /**
- * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.18)
+ * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.20)
  * - Utilidades compartidas (safeRoundRect, isHierarchyVisible, VideoTexture cache, prefersReducedMotion)
  * - Shader GLSL: stacked-alpha (holograma + teletransporte 2D con reloj autónomo desacoplado)
  * - Componentes 3D: mural-aura (textura compartida), holo-projector y ar-plaque (carga diferida en VRAM)
@@ -455,7 +455,33 @@
       },
       init: function () {
         this.plaqueTex = null;
+        this.plaqueCanvas = null;
         this.onObjSet = null;
+        this.targetHost = typeof this.el.closest === "function" ? this.el.closest(".mural-target") : null;
+        this.onTargetLost = () => this.disposePlaqueTexture();
+        if (this.targetHost) {
+          this.targetHost.addEventListener("targetLost", this.onTargetLost);
+        }
+      },
+      disposePlaqueTexture: function () {
+        if (this.onObjSet) {
+          this.el.removeEventListener("object3dset", this.onObjSet);
+          this.onObjSet = null;
+        }
+        const mesh = this.el.getObject3D("mesh");
+        if (mesh && mesh.material && mesh.material.map === this.plaqueTex) {
+          mesh.material.map = null;
+          mesh.material.needsUpdate = true;
+        }
+        if (this.plaqueTex) {
+          this.plaqueTex.dispose();
+          this.plaqueTex = null;
+        }
+        if (this.plaqueCanvas) {
+          this.plaqueCanvas.width = 0;
+          this.plaqueCanvas.height = 0;
+          this.plaqueCanvas = null;
+        }
       },
       buildPlaqueTexture: function () {
         if (this.plaqueTex) return;
@@ -512,6 +538,7 @@
         const tex = new THREE.CanvasTexture(canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.needsUpdate = true;
+        this.plaqueCanvas = canvas;
         this.plaqueTex = tex;
 
         const applyTex = () => {
@@ -536,14 +563,10 @@
         this.buildPlaqueTexture();
       },
       remove: function () {
-        if (this.onObjSet) {
-          this.el.removeEventListener("object3dset", this.onObjSet);
-          this.onObjSet = null;
+        if (this.targetHost && this.onTargetLost) {
+          this.targetHost.removeEventListener("targetLost", this.onTargetLost);
         }
-        if (this.plaqueTex) {
-          this.plaqueTex.dispose();
-          this.plaqueTex = null;
-        }
+        this.disposePlaqueTexture();
       },
     });
   }

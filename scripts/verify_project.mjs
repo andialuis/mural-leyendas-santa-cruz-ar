@@ -1,5 +1,5 @@
 /**
- * Verificación automatizada de integridad, seguridad, accesibilidad y rendimiento (v2.18).
+ * Verificación automatizada de integridad, seguridad, accesibilidad, PWA y rendimiento (v2.20).
  * Cero dependencias externas. Se ejecuta en local (`npm test`) y en GitHub Actions (.github/workflows/ci.yml).
  */
 import assert from "node:assert/strict";
@@ -67,6 +67,8 @@ for (const reqFile of [
   "index.html",
   "404.html",
   "privacidad.html",
+  "sw.js",
+  "scripts/dev_server.py",
   "robots.txt",
   "sitemap.xml",
   "manifest.webmanifest",
@@ -91,6 +93,7 @@ assert.ok(
 
 console.log("2. Verificando sintaxis de scripts JS propios...");
 const ownJsFiles = [
+  "sw.js",
   "js/leyendas-data.js",
   "js/ar-components.js",
   "js/ar-characters-3d.js",
@@ -109,26 +112,40 @@ const manifest = JSON.parse(readText("manifest.webmanifest"));
 assert.ok(manifest.name && manifest.short_name, "Manifest incompleto");
 assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4, "Manifest debe declarar iconos any y maskable");
 for (const icon of manifest.icons) {
-  assertExists(icon.src.replace(/^\.\//, ""));
+  const cleanIconPath = icon.src.split("?")[0].replace(/^\.\//, "");
+  assertExists(cleanIconPath);
+  assert.ok(
+    icon.src.endsWith(`?v=${appVersion}`),
+    `Cada ícono en manifest.webmanifest debe incluir ?v=${appVersion}: ${icon.src}`
+  );
   assert.ok(
     icon.purpose === "any" || icon.purpose === "maskable",
     `Evitar mezclar 'any maskable' en el mismo icono: ${icon.src}`
   );
 }
 
-console.log("4. Verificando paridad DOM <-> JS <-> MURAL_LEYENDAS (21 obras), renderer ';' y CSP...");
+console.log("4. Verificando paridad DOM <-> JS <-> SW <-> MURAL_LEYENDAS (21 obras), WebGL y CSP...");
 const html = readText("index.html");
 const privHtml = readText("privacidad.html");
 const notFoundHtml = readText("404.html");
 const appJs = readText("js/app.js");
+const arCompJs = readText("js/ar-components.js");
+const frameJs = readText("js/frame-renderer.js");
+const swTxt = readText("sw.js");
 
-// Validar renderer A-Frame con ';' (nunca comas) y preserveDrawingBuffer: true
+// Validar renderer A-Frame con ';' (nunca comas) y parche WebGL preserveDrawingBuffer real en ar-components.js
 const rendererAttr = html.match(/\brenderer="([^"]+)"/);
 assert.ok(rendererAttr, "Falta atributo renderer en <a-scene>");
 assert.ok(!rendererAttr[1].includes(","), `El atributo renderer en <a-scene> no debe usar comas: ${rendererAttr[1]}`);
 assert.ok(
-  /preserveDrawingBuffer:\s*true/.test(rendererAttr[1]),
-  "renderer debe incluir preserveDrawingBuffer: true"
+  arCompJs.includes("__muralPreservePatched") && /preserveDrawingBuffer:\s*true/.test(arCompJs),
+  "ar-components.js debe garantizar preserveDrawingBuffer: true sobre .a-canvas"
+);
+
+// Validar preload="none" en #mural-video para evitar descarga de .mp4 en arranque
+assert.ok(
+  /<video[\s\S]*?id="mural-video"[\s\S]*?preload="none"/i.test(html),
+  '#mural-video debe usar preload="none" para no consumir datos antes de detectar un holograma'
 );
 
 // Validar CSP en las 3 páginas HTML y hash SHA-256 exacto en 404.html
@@ -152,13 +169,69 @@ if (script404Match) {
   );
 }
 
-// Validar sincronización de versión ?v=2.18
+// Validar dinámicamente que todo parámetro ?v=X.Y (excepto vendors 1.5.0 / 1.2.5) coincida con appVersion
 assert.ok(appJs.includes(`appVersion: "${appVersion}"`), `app.js debe declarar appVersion: "${appVersion}"`);
-assert.ok(!html.includes("?v=2.17"), "No deben quedar referencias obsoletas ?v=2.17 en index.html");
+const ALLOWED_VENDOR_VERSIONS = new Set(["1.5.0", "1.2.5"]);
+for (const [label, content] of [
+  ["index.html", html],
+  ["manifest.webmanifest", readText("manifest.webmanifest")],
+  ["sw.js", swTxt],
+  ["js/app.js", appJs],
+  ["js/frame-renderer.js", frameJs],
+]) {
+  for (const m of content.matchAll(/\?v=([0-9]+(?:\.[0-9]+)+)/g)) {
+    const ver = m[1];
+    assert.ok(
+      ver === appVersion || ALLOWED_VENDOR_VERSIONS.has(ver),
+      `Versión ?v=${ver} desfasada en ${label} (esperado ?v=${appVersion})`
+    );
+  }
+}
+
+// Evaluar constantes del Service Worker y auditar existencia + paridad de CORE_ASSETS
 assert.ok(
-  html.includes(`target_0_alpha.mp4?v=${appVersion}`),
-  "#mural-video debe incluir ?v= en su atributo src inicial"
+  swTxt.includes(`mural-ar-scz-v${appVersion}`),
+  `sw.js debe usar CACHE_NAME mural-ar-scz-v${appVersion}`
 );
+assert.ok(
+  swTxt.includes('req.headers.has("range")') && swTxt.includes('.endsWith(".mp4")'),
+  "sw.js debe excluir peticiones Range y .mp4 para compatibilidad de video en iOS Safari"
+);
+assert.ok(
+  swTxt.includes("offlineFallbackResponse") && !swTxt.includes(".catch(() => cached)"),
+  "sw.js jamás debe devolver cached (potencialmente undefined) directamente en un catch offline"
+);
+
+const swSandbox = {
+  self: {
+    addEventListener: () => {},
+    skipWaiting: () => {},
+    clients: { claim: () => {} },
+    location: { origin: "https://andialuis.github.io" },
+  },
+  caches: {},
+  Response: class {},
+  URL,
+};
+vm.runInNewContext(`${swTxt}\nthis.__CORE_ASSETS__ = CORE_ASSETS;`, swSandbox);
+const swCoreAssets = Array.from(swSandbox.__CORE_ASSETS__ || []);
+assert.ok(swCoreAssets.length >= 18, "CORE_ASSETS en sw.js parece incompleto");
+const swCoreSet = new Set(swCoreAssets);
+
+for (const assetUrl of swCoreAssets) {
+  const cleanRel = assetUrl.split("?")[0].replace(/^\.\//, "");
+  if (cleanRel === "") continue;
+  assertExists(cleanRel);
+}
+for (const icon of manifest.icons) {
+  assert.ok(swCoreSet.has(icon.src), `El ícono ${icon.src} de manifest.webmanifest debe estar en CORE_ASSETS de sw.js`);
+}
+for (const m of html.matchAll(/(?:src|href)=["'](\.\/[^"']+)["']/g)) {
+  const ref = m[1];
+  if (ref.endsWith(".mp4") || ref.includes(".mp4?")) continue;
+  if (ref === "./privacidad.html") continue;
+  assert.ok(swCoreSet.has(ref), `El recurso ${ref} de index.html debe figurar con igual URL en CORE_ASSETS de sw.js`);
+}
 
 const htmlIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]));
 const missingIds = [...appJs.matchAll(/getElementById\(["']([^"']+)["']\)/g)]
@@ -263,6 +336,10 @@ if (fs.existsSync(workerJsPath)) {
     assert.ok(!pat.rx.test(workerTxt), `Posible credencial (${pat.name}) expuesta en worker.js`);
   }
   assert.ok(workerTxt.includes("class QuotaCoordinator"), "worker.js debe exportar QuotaCoordinator Durable Object");
+  assert.ok(
+    workerTxt.includes(`version: "${appVersion}"`),
+    `worker.js /health debe reportar version: "${appVersion}"`
+  );
   assert.ok(!workerTxt.includes("await request.text()"), "worker.js no debe usar request.text() sin cota de stream");
 
   const wranglerPath = path.join(WORKER_DIR, "wrangler.jsonc");
@@ -276,8 +353,13 @@ if (fs.existsSync(workerJsPath)) {
     true,
     "wrangler.jsonc debe activar observability.traces.enabled"
   );
+  assert.equal(
+    wranglerCfg.preview_urls,
+    false,
+    "wrangler.jsonc debe desactivar preview_urls públicas por defecto"
+  );
 }
 
 console.log(
-  `VERIFICACION OK (v${appVersion}): 21 obras, 22 recortes PNG/WebP, CSP + SHA-256 válidos, 0 activos huérfanos, 0 secretos y guardia Ley 548 activa.`
+  `VERIFICACION OK (v${appVersion}): 21 obras, 22 recortes PNG/WebP, SW PWA Cache-First, CSP + SHA-256 válidos, 0 activos huérfanos, 0 secretos y guardia Ley 548 activa.`
 );

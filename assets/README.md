@@ -1,4 +1,4 @@
-# Carpeta `/assets/` — Recursos Compilados en Producción (`v2.18`)
+# Carpeta `/assets/` — Recursos Compilados en Producción (`v2.20`)
 
 Todos los activos de esta carpeta están verificados por `npm test` (`scripts/verify_project.mjs`) sin archivos huérfanos:
 

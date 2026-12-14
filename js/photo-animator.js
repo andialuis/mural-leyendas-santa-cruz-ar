@@ -1,6 +1,6 @@
 /**
  * Transformador Fotográfico IA (Gemini Nano Banana 2.1 + Marco Artesanal en JPG HD)
- * v2.18: Exportación directa en JPG HD (0.95), cancelación limpia por AbortSignal y liberación de memoria Canvas en iOS.
+ * v2.20: Exportación directa en JPG HD (0.95), presupuesto de red 55 s frente a Worker 42 s, cancelación AbortSignal y liberación Canvas en iOS.
  * Se comunica únicamente con el proxy seguro en Cloudflare Workers (sin claves en el cliente).
  */
 (function () {
@@ -90,7 +90,7 @@
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, 50000);
+    }, 55000);
 
     const onExternalAbort = () => controller.abort();
     if (externalSignal) {

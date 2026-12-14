@@ -1,12 +1,12 @@
 @echo off
-title Mural AR - Servidor Local (Colegio Britanico)
+title Mural AR - Servidor Local Seguro v2.20 (Colegio Britanico)
 cd /d "%~dp0"
 echo ============================================================
-echo   Iniciando Mural AR en http://localhost:8080
-echo   (En PC con webcam funciona directo en localhost)
+echo   Iniciando Mural AR en http://127.0.0.1:8080
+echo   (Servidor multihilo con soporte MIME para Service Worker PWA)
 echo   Para probar en celular por Wi-Fi usa HTTPS con cloudflared:
-echo   npx cloudflared tunnel --url http://localhost:8080
+echo   npx cloudflared tunnel --url http://127.0.0.1:8080
 echo ============================================================
-start "" http://localhost:8080
-python -m http.server 8080 --bind 127.0.0.1
+start "" http://127.0.0.1:8080
+python scripts/dev_server.py 8080
 pause

@@ -52,6 +52,10 @@ html.a-fullscreen body {
   background: transparent;
 }
 
+body.virtual-studio-mode #ar-main {
+  background: radial-gradient(circle at 50% 30%, #065f46 0%, #022c22 44%, #020617 88%);
+}
+
 /* Video inyectado por MindAR siempre visible debajo del canvas WebGL transparente */
 #ar-main > video,
 body > video {
@@ -134,6 +138,7 @@ canvas.a-canvas {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 999px;
@@ -144,6 +149,9 @@ canvas.a-canvas {
   color: var(--text-light);
   font-size: 0.72rem;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
   transition: transform 0.14s ease, border-color 0.2s ease;
@@ -642,15 +650,15 @@ canvas.a-canvas {
 }
 
 .mini-tool-btn {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-light);
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 700;
   line-height: 1;
   display: inline-flex;
@@ -664,6 +672,7 @@ canvas.a-canvas {
 }
 
 .mini-tool-close {
+  margin-left: 3px;
   background: rgba(239, 68, 68, 0.22);
   border-color: rgba(239, 68, 68, 0.45);
 }
@@ -971,6 +980,34 @@ canvas.a-canvas {
   font-size: 0.7rem;
   font-weight: 800;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.drawer-pose-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+}
+
+.loading-progress-wrap {
+  width: 100%;
+  height: 6px;
+  margin: 4px 0 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.loading-progress-fill {
+  width: 12%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transition: width 0.32s ease;
 }
 
 .info-block {
@@ -1402,9 +1439,57 @@ canvas.a-canvas {
 /* ==========================================================================
    Modo compacto para pantallas pequeñas (evitar saturación sobre la cámara)
    ========================================================================== */
+@media (max-width: 440px) {
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .brand-column {
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .brand-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .visit-pill {
+    flex: 0 0 auto;
+  }
+
+  .top-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .icon-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pose-distance-pill {
+    top: calc(96px + var(--safe-top));
+  }
+
+  .toast {
+    top: calc(96px + var(--safe-top));
+  }
+}
+
 @media (max-width: 400px), (max-height: 700px) {
   .pose-distance-pill {
-    top: calc(72px + var(--safe-top));
+    top: calc(90px + var(--safe-top));
     padding: 4px 10px;
     font-size: 0.66rem;
   }
@@ -1525,7 +1610,7 @@ canvas.a-canvas {
   }
 
   .toast {
-    top: calc(56px + var(--safe-top));
+    top: calc(90px + var(--safe-top));
     font-size: 0.76rem;
     padding: 6px 12px;
   }

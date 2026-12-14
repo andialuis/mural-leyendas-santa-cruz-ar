@@ -7,10 +7,10 @@ document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 
   const CONFIG = Object.freeze({
-    appVersion: "2.18",
+    appVersion: "2.20",
     abacusEndpoint: "https://abacus.jasoncameron.dev",
     abacusNamespace: "colegio-britanico-scz/mural-leyendas-ar",
-    targetsMindUrl: "./assets/targets.mind",
+    targetsMindUrl: "./assets/targets.mind?v=2.20",
     maxCaptureDpr: 2,
     jpegQuality: 0.95,
     scaleMin: 0.55,
@@ -49,6 +49,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const loadingOverlay = document.getElementById("loading-overlay");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayMessage = document.getElementById("overlay-message");
+  const loadingProgressWrap = document.getElementById("loading-progress-wrap");
+  const loadingProgressFill = document.getElementById("loading-progress-fill");
   const retryBtn = document.getElementById("retry-btn");
   const openCatalogFallback = document.getElementById("open-catalog-fallback");
 
@@ -65,6 +67,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const iconMuted = document.getElementById("icon-muted");
   const iconUnmuted = document.getElementById("icon-unmuted");
   const soundAlertBtn = document.getElementById("sound-alert-btn");
+  const torchBtn = document.getElementById("torch-btn");
   const companionBtn = document.getElementById("companion-btn");
   const switchCamBtn = document.getElementById("switch-cam-btn");
   const catalogBtn = document.getElementById("catalog-btn");
@@ -88,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const charScaleDownBtn = document.getElementById("char-scale-down");
   const charScaleUpBtn = document.getElementById("char-scale-up");
   const charRotateBtn = document.getElementById("char-rotate-btn");
+  const charResetBtn = document.getElementById("char-reset-btn");
   const closeCompanionBtn = document.getElementById("close-companion-btn");
   const poseDistanceGuide = document.getElementById("pose-distance-guide");
   const poseZoneFrame = document.getElementById("pose-zone-frame");
@@ -113,6 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const legendTabs = document.getElementById("legend-tabs");
   const drawerImage = document.getElementById("drawer-image");
   const drawerArBadge = document.getElementById("drawer-ar-badge");
+  const drawerPoseBtn = document.getElementById("drawer-pose-btn");
   const drawerMeaning = document.getElementById("drawer-meaning");
   const drawerSummary = document.getElementById("drawer-summary");
   const drawerAuthors = document.getElementById("drawer-authors");
@@ -163,6 +168,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let targetTransitionToken = 0;
   let previewAbortController = null;
   let cancelAiConsentFn = null;
+  let isTorchOn = false;
+  let cameraFailed = false;
+  let loadingPct = 14;
   const styledImageCache = new Map();
   const styledExportCache = new Map();
 
@@ -316,28 +324,105 @@ document.addEventListener("DOMContentLoaded", () => {
     return videos.find((v) => v.id !== "mural-video" && v.srcObject) || null;
   }
 
+  function getActiveCameraTrack() {
+    const camVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
+    if (!camVideo || !camVideo.srcObject || typeof camVideo.srcObject.getVideoTracks !== "function") {
+      return null;
+    }
+    return camVideo.srcObject.getVideoTracks()[0] || null;
+  }
+
+  function syncTorchAvailability() {
+    if (!torchBtn) return;
+    const track = getActiveCameraTrack();
+    let supportsTorch = false;
+    if (track && !isFrontCamera && typeof track.getCapabilities === "function") {
+      try {
+        const caps = track.getCapabilities();
+        supportsTorch = Boolean(caps && caps.torch);
+      } catch (_) {
+        supportsTorch = false;
+      }
+    }
+    if (!supportsTorch) {
+      isTorchOn = false;
+      torchBtn.classList.remove("active");
+      torchBtn.setAttribute("aria-pressed", "false");
+    }
+    torchBtn.classList.toggle("hidden", !supportsTorch);
+  }
+
+  async function setTorchEnabled(enable, silent = false) {
+    if (!torchBtn) return;
+    const track = getActiveCameraTrack();
+    if (!track || typeof track.applyConstraints !== "function") {
+      isTorchOn = false;
+      torchBtn.classList.remove("active");
+      torchBtn.setAttribute("aria-pressed", "false");
+      return;
+    }
+    try {
+      await track.applyConstraints({ advanced: [{ torch: Boolean(enable) }] });
+      isTorchOn = Boolean(enable);
+      torchBtn.classList.toggle("active", isTorchOn);
+      torchBtn.setAttribute("aria-pressed", String(isTorchOn));
+      if (!silent) {
+        showToast(isTorchOn ? "Linterna encendida para iluminar el mural" : "Linterna apagada");
+      }
+    } catch (_) {
+      isTorchOn = false;
+      torchBtn.classList.remove("active");
+      torchBtn.setAttribute("aria-pressed", "false");
+      if (!silent) showToast("La linterna no está disponible en esta cámara");
+    }
+  }
+
+  if (torchBtn) {
+    torchBtn.addEventListener("click", () => {
+      setTorchEnabled(!isTorchOn, false);
+    });
+  }
+
+  const loadingProgressInterval = setInterval(() => {
+    if (!loadingProgressFill || loadingOverlay.classList.contains("hidden")) {
+      clearInterval(loadingProgressInterval);
+      return;
+    }
+    loadingPct = Math.min(90, loadingPct + Math.max(2, (92 - loadingPct) * 0.16));
+    loadingProgressFill.style.width = `${loadingPct.toFixed(0)}%`;
+  }, 260);
+
   function syncWebcamVideoLayer() {
     const camVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
     if (!camVideo) return;
     camVideo.style.zIndex = "0";
     camVideo.setAttribute("aria-hidden", "true");
     camVideo.classList.toggle("selfie-mirror", isFrontCamera);
+    syncTorchAvailability();
   }
 
   sceneEl.addEventListener("arReady", () => {
+    cameraFailed = false;
+    document.body.classList.remove("virtual-studio-mode");
+    clearInterval(loadingProgressInterval);
+    if (loadingProgressFill) loadingProgressFill.style.width = "100%";
     syncWebcamVideoLayer();
     loadingOverlay.classList.add("fade-out");
     setTimeout(() => loadingOverlay.classList.add("hidden"), 450);
   });
 
   sceneEl.addEventListener("arError", () => {
+    cameraFailed = true;
+    clearInterval(loadingProgressInterval);
+    if (loadingProgressWrap) loadingProgressWrap.classList.add("hidden");
     const spinner = loadingOverlay.querySelector(".spinner");
     if (spinner) spinner.classList.add("hidden");
     overlayTitle.textContent = "Activa la cámara o explora el Museo Digital";
     overlayMessage.textContent =
-      "Asegúrate de usar HTTPS y otorgar permiso de cámara. Mientras tanto, puedes explorar todas las 21 obras del mural.";
+      "Asegúrate de usar HTTPS y otorgar permiso de cámara. Mientras tanto, puedes explorar las 21 obras y posar sus personajes en el Estudio Virtual 3D.";
     retryBtn.classList.remove("hidden");
     openCatalogFallback.classList.remove("hidden");
+    syncScanningVisibility();
   });
 
   retryBtn.addEventListener("click", () => {
@@ -613,14 +698,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function syncScanningVisibility() {
-    const hide = isTargetVisible || companionActive;
+    const hide = isTargetVisible || companionActive || cameraFailed;
     scanningOverlay.classList.toggle("is-hidden", hide);
   }
 
   function syncPoseGuideUI() {
     if (!poseDistanceGuide) return;
-    poseDistanceGuide.classList.toggle("hidden", !companionActive);
-    if (!companionActive) return;
+    const showGuide = companionActive && !cameraFailed;
+    poseDistanceGuide.classList.toggle("hidden", !showGuide);
+    if (!showGuide) return;
 
     const charOnLeft = companionNorm.nx < 0;
     if (poseZoneFrame) {
@@ -698,16 +784,24 @@ document.addEventListener("DOMContentLoaded", () => {
     companionActive = !!active;
     if (preferredCharId) companionCharId = preferredCharId;
     if (companionActive) {
+      if (cameraFailed) {
+        document.body.classList.add("virtual-studio-mode");
+        loadingOverlay.classList.remove("fade-out");
+        loadingOverlay.classList.add("hidden");
+      }
       if (wallShowVideo) {
         wallShowVideo = false;
         muralVideo.pause();
         const activeEl = document.getElementById(`mural-target-${activeTargetIndex}`);
         if (activeEl) syncWallTargetMediaMode(activeEl);
       }
-      companionNorm.nx = isFrontCamera ? 0.38 : 0.34;
+      companionNorm.nx = cameraFailed ? 0 : isFrontCamera ? 0.38 : 0.34;
       companionNorm.ny = -0.1;
       applyCompanionTransform();
       renderCompanionChips();
+    } else if (cameraFailed) {
+      document.body.classList.remove("virtual-studio-mode");
+      loadingOverlay.classList.remove("hidden", "fade-out");
     }
     if (companionRig) companionRig.setAttribute("visible", String(companionActive));
     if (companionDock) companionDock.classList.toggle("hidden", !companionActive);
@@ -723,7 +817,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (soundAlertBtn) soundAlertBtn.classList.add("hidden");
       const label = window.MURAL_AR_CHARACTERS ? window.MURAL_AR_CHARACTERS.getLabel(companionCharId) : "Personaje del Mural";
       trackingDot.classList.add("found");
-      trackingLabel.textContent = `AR: ${label}`;
+      trackingLabel.textContent = cameraFailed ? `Estudio 3D: ${label}` : `AR: ${label}`;
     } else if (isTargetVisible) {
       const info = getLegendByTarget(activeTargetIndex);
       trackingDot.classList.add("found");
@@ -732,7 +826,7 @@ document.addEventListener("DOMContentLoaded", () => {
       syncSoundAlertVisibility();
     } else {
       trackingDot.classList.remove("found");
-      trackingLabel.textContent = "Buscando mural...";
+      trackingLabel.textContent = cameraFailed ? "Modo Museo sin cámara" : "Buscando mural...";
     }
   }
 
@@ -742,6 +836,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const defaultChar = isTargetVisible && mapChar ? mapChar[activeTargetIndex] || "duende" : companionCharId;
       setCompanionActive(!companionActive, defaultChar);
     });
+  }
+
+  function resetCompanionPose(announce = true) {
+    companionNorm.nx = cameraFailed ? 0 : isFrontCamera ? 0.38 : 0.34;
+    companionNorm.ny = -0.1;
+    companionScale = 1.0;
+    companionRotY = -14;
+    applyCompanionTransform();
+    if (announce) showToast("Tamaño y ubicación restablecidos");
   }
 
   if (closeCompanionBtn) closeCompanionBtn.addEventListener("click", () => setCompanionActive(false));
@@ -763,33 +866,122 @@ document.addEventListener("DOMContentLoaded", () => {
       applyCompanionTransform();
     });
   }
+  if (charResetBtn) {
+    charResetBtn.addEventListener("click", () => resetCompanionPose(true));
+  }
 
   if (dragStage) {
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
+    const activePointers = new Map();
+    let prevPinchDist = 0;
+    let prevPinchAngle = 0;
+    let reanchorSinglePointer = false;
+    let tapCandidate = { time: 0, x: 0, y: 0, moved: false };
+    let lastTapCompletedAt = 0;
+
+    function getTwoPointerMetrics() {
+      const pts = Array.from(activePointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        dist: Math.hypot(dx, dy),
+        angle: Math.atan2(dy, dx),
+      };
+    }
+
     dragStage.addEventListener("pointerdown", (e) => {
       if (!companionActive) return;
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      dragStage.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        dragStage.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
+      if (activePointers.size === 1) {
+        reanchorSinglePointer = false;
+        tapCandidate = { time: performance.now(), x: e.clientX, y: e.clientY, moved: false };
+      } else if (activePointers.size === 2) {
+        reanchorSinglePointer = false;
+        tapCandidate.moved = true;
+        const m = getTwoPointerMetrics();
+        prevPinchDist = m.dist;
+        prevPinchAngle = m.angle;
+      }
     });
+
     dragStage.addEventListener("pointermove", (e) => {
-      if (!dragging || !companionActive) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      companionNorm.nx = Math.max(-0.92, Math.min(0.92, companionNorm.nx + (dx / Math.max(320, window.innerWidth)) * 2.2));
-      companionNorm.ny = Math.max(-0.82, Math.min(0.82, companionNorm.ny - (dy / Math.max(480, window.innerHeight)) * 2.5));
-      applyCompanionTransform();
+      if (!companionActive || !activePointers.has(e.pointerId)) return;
+      const prev = activePointers.get(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        if (reanchorSinglePointer) {
+          reanchorSinglePointer = false;
+          return;
+        }
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        if (Math.hypot(e.clientX - tapCandidate.x, e.clientY - tapCandidate.y) > 14) {
+          tapCandidate.moved = true;
+        }
+        companionNorm.nx = Math.max(
+          -0.92,
+          Math.min(0.92, companionNorm.nx + (dx / Math.max(320, window.innerWidth)) * 2.2)
+        );
+        companionNorm.ny = Math.max(
+          -0.82,
+          Math.min(0.82, companionNorm.ny - (dy / Math.max(480, window.innerHeight)) * 2.5)
+        );
+        applyCompanionTransform();
+      } else if (activePointers.size === 2) {
+        const m = getTwoPointerMetrics();
+        if (prevPinchDist > 8 && m.dist > 8) {
+          const ratio = m.dist / prevPinchDist;
+          companionScale = Math.max(
+            CONFIG.scaleMin,
+            Math.min(CONFIG.scaleMax, companionScale * ratio)
+          );
+          let deltaRad = m.angle - prevPinchAngle;
+          if (deltaRad > Math.PI) deltaRad -= Math.PI * 2;
+          if (deltaRad < -Math.PI) deltaRad += Math.PI * 2;
+          companionRotY = (companionRotY + (deltaRad * 180) / Math.PI) % 360;
+          applyCompanionTransform();
+        }
+        prevPinchDist = m.dist;
+        prevPinchAngle = m.angle;
+      }
     });
-    const endDrag = () => {
-      dragging = false;
+
+    const endPointer = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const prevCount = activePointers.size;
+      const wasSingle = prevCount === 1;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 2) {
+        const m = getTwoPointerMetrics();
+        prevPinchDist = m.dist;
+        prevPinchAngle = m.angle;
+      } else {
+        prevPinchDist = 0;
+        if (prevCount >= 2 && activePointers.size === 1) {
+          reanchorSinglePointer = true;
+          tapCandidate.moved = true;
+        }
+      }
+
+      if (wasSingle && e.type === "pointerup" && !tapCandidate.moved) {
+        const now = performance.now();
+        if (now - tapCandidate.time < 260) {
+          if (now - lastTapCompletedAt < 320) {
+            resetCompanionPose(true);
+            lastTapCompletedAt = 0;
+          } else {
+            lastTapCompletedAt = now;
+          }
+        }
+      }
     };
-    dragStage.addEventListener("pointerup", endDrag);
-    dragStage.addEventListener("pointercancel", endDrag);
+
+    dragStage.addEventListener("pointerup", endPointer);
+    dragStage.addEventListener("pointercancel", endPointer);
   }
 
   window.addEventListener("resize", () => {
@@ -973,6 +1165,9 @@ document.addEventListener("DOMContentLoaded", () => {
     let createdVideo = null;
 
     try {
+      if (isTorchOn) {
+        await setTorchEnabled(false, true);
+      }
       const oldVideo = (arSystem && arSystem.video) || getWebcamVideoElement();
       const oldTrack = oldVideo && oldVideo.srcObject ? oldVideo.srcObject.getVideoTracks()[0] : null;
       const oldDeviceId = oldTrack && oldTrack.getSettings ? oldTrack.getSettings().deviceId : null;
@@ -1100,6 +1295,9 @@ document.addEventListener("DOMContentLoaded", () => {
     drawerTitle.textContent = item.titulo;
     drawerImage.src = item.imagen;
     drawerArBadge.classList.toggle("hidden", item.targetIndex === null || item.targetIndex === undefined);
+    if (drawerPoseBtn) {
+      drawerPoseBtn.textContent = `Posar en 3D con «${item.titulo}»`;
+    }
     drawerMeaning.textContent = item.queRepresenta;
     drawerSummary.textContent = item.historia;
     drawerAuthors.textContent = item.autores;
@@ -1183,6 +1381,22 @@ document.addEventListener("DOMContentLoaded", () => {
   openCatalogFallback.addEventListener("click", () => openStoryDrawer(catalog[0]));
   drawerBackdrop.addEventListener("click", closeStoryDrawer);
   closeDrawerBtn.addEventListener("click", closeStoryDrawer);
+  if (drawerPoseBtn) {
+    drawerPoseBtn.addEventListener("click", () => {
+      const targetIdx =
+        selectedCatalogItem && selectedCatalogItem.targetIndex !== undefined
+          ? selectedCatalogItem.targetIndex
+          : activeTargetIndex;
+      const mapChar = window.MURAL_AR_CHARACTERS && window.MURAL_AR_CHARACTERS.byTargetIndex;
+      const charId = (mapChar && mapChar[targetIdx]) || "duende";
+      closeStoryDrawer();
+      setCompanionActive(true, charId);
+      const label = window.MURAL_AR_CHARACTERS
+        ? window.MURAL_AR_CHARACTERS.getLabel(charId)
+        : "Personaje 2.5D";
+      showToast(`Posando con ${label} en 3D`);
+    });
+  }
 
   // =========================================================================
   // Captura Fotográfica Combinada + Marco Institucional + IA Gemini (JPG HD)
@@ -1511,8 +1725,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const webcamVideo = getWebcamVideoElement();
     const arCanvas = sceneEl.canvas;
+    const hasLiveWebcam = Boolean(webcamVideo && webcamVideo.videoWidth);
+    const allowVirtualStudioCapture = !hasLiveWebcam && companionActive && cameraFailed;
 
-    if (!webcamVideo || !webcamVideo.videoWidth || !arCanvas) {
+    if ((!hasLiveWebcam && !allowVirtualStudioCapture) || !arCanvas) {
       showToast("La cámara aún se está iniciando");
       return;
     }
@@ -1535,8 +1751,24 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const mirrorVideo = isFrontCamera || isElementMirrored(webcamVideo);
-    drawCover(ctx, webcamVideo, webcamVideo.videoWidth, webcamVideo.videoHeight, outW, outH, mirrorVideo);
+    if (hasLiveWebcam) {
+      const mirrorVideo = isFrontCamera || isElementMirrored(webcamVideo);
+      drawCover(ctx, webcamVideo, webcamVideo.videoWidth, webcamVideo.videoHeight, outW, outH, mirrorVideo);
+    } else {
+      const studioGrad = ctx.createRadialGradient(
+        outW * 0.5,
+        outH * 0.34,
+        Math.min(outW, outH) * 0.06,
+        outW * 0.5,
+        outH * 0.5,
+        Math.max(outW, outH) * 0.78
+      );
+      studioGrad.addColorStop(0, "#065f46");
+      studioGrad.addColorStop(0.45, "#022c22");
+      studioGrad.addColorStop(1, "#020617");
+      ctx.fillStyle = studioGrad;
+      ctx.fillRect(0, 0, outW, outH);
+    }
 
     if (sceneEl.renderer && sceneEl.object3D && sceneEl.camera) {
       sceneEl.renderer.render(sceneEl.object3D, sceneEl.camera);
@@ -1673,6 +1905,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function pauseForBackground() {
     if (pausedByVisibility) return;
     pausedByVisibility = true;
+    if (isTorchOn) {
+      setTorchEnabled(false, true);
+    }
     if (!muralVideo.paused) {
       muralVideo.pause();
       updatePlayPauseUI();
@@ -1706,4 +1941,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   buildFilteredTabs("Todas");
   updateSoundUI();
+
+  if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register(`./sw.js?v=${CONFIG.appVersion}`).catch(() => {});
+    });
+  }
 });

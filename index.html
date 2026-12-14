@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#064e3b" />
@@ -19,7 +20,7 @@
   <meta property="og:description" content="Enfoca los murales de nuestro muro con tu celular y mira lo que está pasando. No creas todo lo que dicen las redes: ven a verlo por ti." />
   <meta property="og:url" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/" />
   <link rel="canonical" href="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/" />
-  <meta property="og:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.18" />
+  <meta property="og:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.20" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:type" content="image/jpeg" />
@@ -27,9 +28,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Dicen que afuera del Británico pasan cosas… 👀" />
   <meta name="twitter:description" content="Enfoca los murales de nuestro muro con tu celular. Ven a verlo por ti." />
-  <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.18" />
-  <link rel="manifest" href="./manifest.webmanifest?v=2.18" />
-  <link rel="apple-touch-icon" href="./assets/icon-192.png?v=2.18" />
+  <meta name="twitter:image" content="https://andialuis.github.io/mural-leyendas-santa-cruz-ar/assets/og-invitacion.jpg?v=2.20" />
+  <link rel="manifest" href="./manifest.webmanifest?v=2.20" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png?v=2.20" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -39,13 +40,13 @@
   <!-- A-Frame 1.5.0 y MindAR 1.2.5 alojados localmente (100% Gratuito y Open Source) -->
   <script src="./js/vendor/aframe.min.js?v=1.5.0"></script>
   <script src="./js/vendor/mindar-image-aframe.prod.js?v=1.2.5"></script>
-  <script src="./js/leyendas-data.js?v=2.18"></script>
-  <script src="./js/ar-components.js?v=2.18"></script>
-  <script src="./js/ar-characters-3d.js?v=2.18"></script>
-  <script src="./js/frame-renderer.js?v=2.18"></script>
-  <script src="./js/photo-animator.js?v=2.18"></script>
+  <script src="./js/leyendas-data.js?v=2.20"></script>
+  <script src="./js/ar-components.js?v=2.20"></script>
+  <script src="./js/ar-characters-3d.js?v=2.20"></script>
+  <script src="./js/frame-renderer.js?v=2.20"></script>
+  <script src="./js/photo-animator.js?v=2.20"></script>
 
-  <link rel="stylesheet" href="./css/styles.css?v=2.18" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.20" />
 </head>
 <body>
   <main id="ar-main">
@@ -62,6 +63,9 @@
       <span class="overlay-badge">Colegio Británico • Santa Cruz</span>
       <h1 id="overlay-title">Iniciando Realidad Aumentada</h1>
       <p id="overlay-message">Preparando cámara y reconocimiento visual de las obras del mural...</p>
+      <div id="loading-progress-wrap" class="loading-progress-wrap" aria-hidden="true">
+        <div id="loading-progress-fill" class="loading-progress-fill"></div>
+      </div>
       <div class="overlay-actions">
         <button id="retry-btn" class="btn btn-primary hidden" type="button">Reintentar Cámara</button>
         <button id="open-catalog-fallback" class="btn btn-ghost hidden" type="button">Explorar las 21 Obras sin Cámara</button>
@@ -107,6 +111,12 @@
           <div id="icon-unmuted" class="eq-bars hidden" aria-hidden="true">
             <span></span><span></span><span></span>
           </div>
+        </button>
+
+        <button id="torch-btn" class="icon-btn hidden" type="button" aria-label="Encender linterna para iluminar el mural" aria-pressed="false" title="Linterna">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
         </button>
 
         <button id="companion-btn" class="icon-btn" type="button" aria-label="Invocar personaje del mural para foto o selfie" title="Personaje 2.5D del Mural">
@@ -184,7 +194,7 @@
 
       <!-- Tarjeta viva contextual al detectar una obra (targetFound) -->
       <div id="live-info-card" class="live-info-card hidden">
-        <img id="live-card-thumb" class="live-card-thumb" alt="Vista previa de obra detectada" />
+        <img id="live-card-thumb" class="live-card-thumb" decoding="async" alt="Vista previa de obra detectada" />
         <div class="live-card-content">
           <div class="live-card-top">
             <span class="legend-pill-tag" id="legend-pill-tag">Leyenda</span>
@@ -209,11 +219,12 @@
       <!-- Dock interactivo para elegir y posar con personajes 3D (Foto / Selfie) -->
       <div id="companion-dock" class="companion-dock hidden" aria-label="Estudio Selfie con Personaje del Mural">
         <div class="companion-dock-head">
-          <span class="companion-hint">Arrastra al personaje • Posa 1.5–2 m</span>
+          <span class="companion-hint">Arrastra o pellizca • Posa 1.5–2 m</span>
           <div class="companion-tools">
             <button id="char-scale-down" class="mini-tool-btn" type="button" aria-label="Reducir personaje" title="Más pequeño">&minus;</button>
             <button id="char-scale-up" class="mini-tool-btn" type="button" aria-label="Agrandar personaje" title="Más grande">+</button>
             <button id="char-rotate-btn" class="mini-tool-btn" type="button" aria-label="Girar personaje 3D" title="Girar">&#8635;</button>
+            <button id="char-reset-btn" class="mini-tool-btn" type="button" aria-label="Restablecer tamaño y posición del personaje" title="Centrar">&#8857;</button>
             <button id="close-companion-btn" class="mini-tool-btn mini-tool-close" type="button" aria-label="Ocultar personaje 3D" title="Cerrar">&times;</button>
           </div>
         </div>
@@ -261,9 +272,13 @@
 
       <div class="drawer-body">
         <div class="drawer-hero">
-          <img id="drawer-image" alt="Fotografía de la obra del mural" />
+          <img id="drawer-image" decoding="async" alt="Fotografía de la obra del mural" />
           <span id="drawer-ar-badge" class="ar-ready-badge hidden">RA Activa en Muro</span>
         </div>
+
+        <button id="drawer-pose-btn" class="btn btn-primary drawer-pose-btn" type="button">
+          Posar en 3D con esta obra
+        </button>
 
         <section class="info-block info-meaning">
           <h3>¿Qué representa esta imagen?</h3>
@@ -296,7 +311,7 @@
       </div>
 
       <div class="preview-image-wrap">
-        <img id="captured-preview" alt="Fotografía combinada de cámara real y capa de Realidad Aumentada" />
+        <img id="captured-preview" decoding="async" alt="Fotografía combinada de cámara real y capa de Realidad Aumentada" />
         <div id="animate-loading-badge" class="animate-loading-badge hidden" aria-live="polite">
           <span class="mini-spinner" aria-hidden="true"></span>
           <span id="animate-loading-text">Transformando tu foto en HD con IA...</span>
@@ -351,23 +366,23 @@
     </div>
   </div>
 
-  <!-- Escena A-Frame + MindAR con preserveDrawingBuffer: true obligatorio (separador ';') -->
+  <!-- Escena A-Frame + MindAR (preserveDrawingBuffer: true garantizado en WebGL vía ar-components.js) -->
   <a-scene
     id="ar-scene"
-    mindar-image="imageTargetSrc: ./assets/targets.mind; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
+    mindar-image="imageTargetSrc: ./assets/targets.mind?v=2.20; autoStart: true; maxTrack: 1; uiScanning: no; uiLoading: no; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
-    renderer="colorManagement: true; preserveDrawingBuffer: true; antialias: true; alpha: true;"
+    renderer="colorManagement: true; antialias: true; alpha: true;"
     vr-mode-ui="enabled: false"
     xr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false"
   >
     <a-assets>
-      <!-- Atributos obligatorios para iOS Safari y Android Chrome -->
+      <!-- Atributos obligatorios para iOS Safari y Android Chrome (preload=none evita descarga en arranque) -->
       <video
         id="mural-video"
-        src="./assets/videos/alpha/target_0_alpha.mp4?v=2.18"
+        src="./assets/videos/alpha/target_0_alpha.mp4?v=2.20"
         data-active-target="0"
-        preload="metadata"
+        preload="none"
         loop
         muted
         playsinline
@@ -587,6 +602,6 @@
   </a-scene>
   </main>
 
-  <script src="./js/app.js?v=2.18"></script>
+  <script src="./js/app.js?v=2.20"></script>
 </body>
 </html>

@@ -622,7 +622,7 @@ canvas.a-canvas {
    ========================================================================== */
 .companion-dock {
   pointer-events: auto;
-  width: min(95vw, 460px);
+  width: min(95vw, 490px);
   padding: 8px 10px 10px;
   border-radius: 18px;
   background: rgba(8, 16, 24, 0.82);
@@ -869,6 +869,7 @@ canvas.a-canvas {
 }
 
 .drawer-handle {
+  flex-shrink: 0;
   width: 42px;
   height: 4px;
   border-radius: 999px;
@@ -877,6 +878,7 @@ canvas.a-canvas {
 }
 
 .drawer-header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -903,10 +905,12 @@ canvas.a-canvas {
 
 .category-filters,
 .legend-tabs {
+  flex-shrink: 0;
   display: flex;
+  align-items: center;
   gap: 6px;
   overflow-x: auto;
-  padding-bottom: 3px;
+  padding-bottom: 4px;
   scrollbar-width: none;
 }
 
@@ -1452,6 +1456,16 @@ canvas.a-canvas {
 
 .pose-zone-frame.side-right {
   right: 6%;
+}
+
+@media (min-width: 820px) {
+  .pose-zone-frame.side-left {
+    left: 16%;
+  }
+
+  .pose-zone-frame.side-right {
+    right: 16%;
+  }
 }
 
 .pose-zone-frame svg {

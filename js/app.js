@@ -798,6 +798,15 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function getDefaultCompanionPose() {
+    if (cameraFailed) return { nx: 0, ny: -0.1 };
+    const isLandscape = window.innerWidth > window.innerHeight;
+    if (isLandscape) {
+      return { nx: isFrontCamera ? 0.34 : 0.38, ny: isFrontCamera ? -0.14 : -0.2 };
+    }
+    return { nx: isFrontCamera ? 0.5 : 0.54, ny: isFrontCamera ? -0.14 : -0.22 };
+  }
+
   function setCompanionActive(active, preferredCharId = null) {
     companionActive = !!active;
     if (preferredCharId) companionCharId = preferredCharId;
@@ -814,8 +823,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (activeEl) syncWallTargetMediaMode(activeEl);
       }
       if (companionRig) companionRig.setAttribute("visible", "true");
-      companionNorm.nx = cameraFailed ? 0 : isFrontCamera ? 0.5 : 0.54;
-      companionNorm.ny = cameraFailed ? -0.1 : isFrontCamera ? -0.14 : -0.22;
+      const defaults = getDefaultCompanionPose();
+      companionNorm.nx = defaults.nx;
+      companionNorm.ny = defaults.ny;
       companionScale = 1.0;
       companionRotY = -8;
       applyCompanionTransform();
@@ -860,8 +870,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function resetCompanionPose(announce = true) {
-    companionNorm.nx = cameraFailed ? 0 : isFrontCamera ? 0.5 : 0.54;
-    companionNorm.ny = cameraFailed ? -0.1 : isFrontCamera ? -0.14 : -0.22;
+    const defaults = getDefaultCompanionPose();
+    companionNorm.nx = defaults.nx;
+    companionNorm.ny = defaults.ny;
     companionScale = 1.0;
     companionRotY = -8;
     applyCompanionTransform();
@@ -1525,11 +1536,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function getActiveFrameTitle() {
-    const info = getLegendByTarget(activeTargetIndex);
-    if (isTargetVisible) return info.titulo;
     if (companionActive && window.MURAL_AR_CHARACTERS) {
       return `Con ${window.MURAL_AR_CHARACTERS.getLabel(companionCharId)} • Mural AR`;
     }
+    const info = getLegendByTarget(activeTargetIndex);
+    if (isTargetVisible) return info.titulo;
     return "Mural Leyendas de Santa Cruz";
   }
 

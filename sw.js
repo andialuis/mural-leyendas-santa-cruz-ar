@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const CACHE_NAME = "mural-ar-scz-v2.22";
+const CACHE_NAME = "mural-ar-scz-v2.22b";
 
 const CRITICAL_SHELL = [
   "./",

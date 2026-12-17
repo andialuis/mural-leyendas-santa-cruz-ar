@@ -1,5 +1,5 @@
 /**
- * Motor 2.5D de Personajes Reales del Mural (Three.js + A-Frame) — v2.21
+ * Motor 2.5D de Personajes Reales del Mural (Three.js + A-Frame) — v2.22
  * - Prioriza WebP nativo en iOS Safari, Android Chrome y escritorio con fallback automático a PNG (ahorra ~8.3 MB en iPhone)
  * - Carga diferida bajo demanda al mostrarse el target o el Estudio Selfie (0 descargas bloqueantes en arranque)
  * - Geometrías auxiliares compartidas (chispas y pedestal) y soporte de prefers-reduced-motion
@@ -12,6 +12,7 @@
 
   const PNG_BASE = "./assets/personajes_png/";
   const WEBP_BASE = "./assets/personajes_webp/";
+  const ASSET_VER = "?v=2.22";
 
   const CHARACTER_CATALOG = [
     { id: "duende", label: "El Duende", file: "05_duende.png", targetIndex: 3, accent: "#fbbf24", style: "mischief" },
@@ -76,8 +77,8 @@
    * con respaldo automático al PNG original si el decodificador falla.
    */
   function loadMuralCutoutTexture(fileName, onReady) {
-    const pngUrl = PNG_BASE + fileName;
-    const webpUrl = WEBP_BASE + fileName.replace(/\.png$/i, ".webp");
+    const pngUrl = PNG_BASE + fileName + ASSET_VER;
+    const webpUrl = WEBP_BASE + fileName.replace(/\.png$/i, ".webp") + ASSET_VER;
     let entry = textureCache.get(pngUrl);
     if (!entry) {
       entry = { texture: null, loaded: false, width: 1, height: 1, callbacks: [] };
@@ -85,6 +86,7 @@
         loadedTex.colorSpace = THREE.SRGBColorSpace;
         loadedTex.minFilter = THREE.LinearMipmapLinearFilter;
         loadedTex.magFilter = THREE.LinearFilter;
+        loadedTex.anisotropy = 4;
         loadedTex.generateMipmaps = true;
         loadedTex.needsUpdate = true;
         entry.loaded = true;
@@ -227,26 +229,30 @@
     const matShadow = new THREE.MeshBasicMaterial({
       color: 0x051114,
       transparent: true,
-      alphaTest: 0.07,
-      opacity: 0.42,
+      alphaTest: 0.08,
+      opacity: 0.22,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
 
     const shadowMesh = new THREE.Mesh(geomShadow, matShadow);
-    shadowMesh.position.set(0.036, -0.026, -0.068);
+    shadowMesh.position.set(0.016, -0.016, -0.032);
+    shadowMesh.visible = false;
     holder.add(shadowMesh);
 
     const rimMeshBack = new THREE.Mesh(geomRim, matRim);
-    rimMeshBack.position.set(0, 0, -0.026);
+    rimMeshBack.position.set(0, 0, -0.012);
+    rimMeshBack.visible = false;
     holder.add(rimMeshBack);
 
     const rimMeshMid = new THREE.Mesh(geomRim, matRim);
-    rimMeshMid.position.set(0, 0, -0.013);
+    rimMeshMid.position.set(0, 0, -0.006);
+    rimMeshMid.visible = false;
     holder.add(rimMeshMid);
 
     const frontMesh = new THREE.Mesh(geomFront, matFront);
     frontMesh.position.set(0, 0, 0);
+    frontMesh.visible = false;
     holder.add(frontMesh);
 
     let meshW = 0.68;
@@ -264,11 +270,11 @@
     function applyAspectRatio(imgW, imgH) {
       const ratio = imgW / Math.max(1, imgH);
       if (ratio >= 1.0) {
-        meshW = 0.84;
-        meshH = Math.max(0.46, meshW / ratio);
+        meshW = 0.88;
+        meshH = Math.max(0.48, meshW / ratio);
       } else {
-        meshH = 0.78;
-        meshW = Math.max(0.28, meshH * ratio);
+        meshH = 0.86;
+        meshW = Math.max(0.32, meshH * ratio);
       }
 
       const scaleX = meshW / 0.68;
@@ -299,7 +305,14 @@
       aura.group.scale.set(Math.max(0.75, scaleX), 1, Math.max(0.75, scaleY * 0.9));
     }
 
-    function ensureTexture() {
+    function revealCutoutMeshes() {
+      shadowMesh.visible = true;
+      rimMeshBack.visible = true;
+      rimMeshMid.visible = true;
+      frontMesh.visible = true;
+    }
+
+    function ensureTexture(onAspectUpdated) {
       if (textureRequested || destroyed) return;
       textureRequested = true;
       const textureEntry = loadMuralCutoutTexture(meta.file, (readyEntry) => {
@@ -308,6 +321,8 @@
         matFront.needsUpdate = true;
         matRim.needsUpdate = true;
         matShadow.needsUpdate = true;
+        revealCutoutMeshes();
+        if (typeof onAspectUpdated === "function") onAspectUpdated();
       });
       matFront.map = textureEntry.texture;
       matRim.map = textureEntry.texture;
@@ -315,10 +330,14 @@
       matFront.needsUpdate = true;
       matRim.needsUpdate = true;
       matShadow.needsUpdate = true;
+      if (textureEntry.loaded) {
+        revealCutoutMeshes();
+        if (typeof onAspectUpdated === "function") onAspectUpdated();
+      }
     }
 
-    function animate(t) {
-      ensureTexture();
+    function animate(t, _dt, onAspectUpdated) {
+      ensureTexture(onAspectUpdated);
       const motionScale = isReducedMotionPreferred() ? 0.2 : 1.0;
 
       const posFront = geomFront.attributes.position;
@@ -342,35 +361,35 @@
         const radial = Math.max(0, 1 - (nx * nx * 0.68 + (ny - 0.08) * (ny - 0.08) * 0.52));
         let dx = 0;
         let dy = 0;
-        let dz = radial * 0.046;
+        let dz = radial * 0.024;
 
         if (style === "serpent") {
-          dz += Math.sin(nx * 3.8 - t * 3.3) * 0.052 * motionScale;
-          dy += Math.sin(nx * 3.2 - t * 3.3) * 0.024 * motionScale;
+          dz += Math.sin(nx * 3.6 - t * 3.0) * 0.028 * motionScale;
+          dy += Math.sin(nx * 3.0 - t * 3.0) * 0.014 * motionScale;
         } else if (style === "wing") {
-          const wingSpan = Math.pow(Math.abs(nx), 1.35);
-          dz += wingSpan * Math.sin(t * 4.4) * 0.088 * motionScale;
-          dy += wingSpan * Math.cos(t * 4.4) * 0.022 * motionScale;
+          const wingSpan = Math.pow(Math.abs(nx), 1.4);
+          dz += wingSpan * Math.sin(t * 3.8) * 0.044 * motionScale;
+          dy += wingSpan * Math.cos(t * 3.8) * 0.012 * motionScale;
         } else if (style === "float") {
           const cloakHem = Math.max(0, 1 - v * 1.25);
-          dz += (cloakHem * Math.sin(t * 3.5 + nx * 2.8) * 0.062 + v * 0.028) * motionScale;
-          dx += cloakHem * Math.sin(t * 2.6 + by * 4.0) * 0.018 * motionScale;
+          dz += (cloakHem * Math.sin(t * 3.2 + nx * 2.6) * 0.034 + v * 0.016) * motionScale;
+          dx += cloakHem * Math.sin(t * 2.4 + by * 3.6) * 0.01 * motionScale;
         } else if (style === "mischief") {
-          dz += (radial * Math.sin(t * 2.8) * 0.032 + v * Math.sin(t * 2.2 + nx * 1.8) * 0.028) * motionScale;
-          dx += Math.sin(t * 2.4 + v * 2.4) * 0.014 * v * motionScale;
+          dz += (radial * Math.sin(t * 2.6) * 0.018 + v * Math.sin(t * 2.0 + nx * 1.6) * 0.015) * motionScale;
+          dx += Math.sin(t * 2.2 + v * 2.2) * 0.008 * v * motionScale;
         } else if (style === "stride") {
-          dz += Math.sin(nx * 2.6 - t * 3.6) * 0.034 * motionScale;
-          dy += Math.sin(nx * 2.4 + t * 4.2) * 0.016 * motionScale;
+          dz += Math.sin(nx * 2.5 - t * 3.2) * 0.02 * motionScale;
+          dy += Math.sin(nx * 2.2 + t * 3.8) * 0.01 * motionScale;
         } else if (style === "sway") {
           const topWeight = v * v;
-          dx += topWeight * Math.sin(t * 1.9 + nx * 1.4) * 0.038 * motionScale;
-          dz += topWeight * Math.cos(t * 1.7 + nx * 1.6) * 0.044 * motionScale;
+          dx += topWeight * Math.sin(t * 1.7 + nx * 1.3) * 0.018 * motionScale;
+          dz += topWeight * Math.cos(t * 1.5 + nx * 1.4) * 0.022 * motionScale;
         } else if (style === "dance") {
-          const swing = Math.sin(t * 3.5 + ny * 2.2);
-          dz += radial * 0.025 + Math.abs(nx) * swing * 0.036 * motionScale;
-          dy += Math.abs(nx) * Math.sin(t * 3.5) * 0.015 * motionScale;
+          const swing = Math.sin(t * 3.2 + ny * 2.0);
+          dz += radial * 0.016 + Math.abs(nx) * swing * 0.02 * motionScale;
+          dy += Math.abs(nx) * Math.sin(t * 3.2) * 0.009 * motionScale;
         } else {
-          dz += radial * Math.sin(t * 2.1) * 0.028 * motionScale;
+          dz += radial * Math.sin(t * 1.9) * 0.015 * motionScale;
         }
 
         arrF[i] = bx + dx;
@@ -396,32 +415,32 @@
       posShadow.needsUpdate = true;
 
       if (style === "float") {
-        holder.position.y = Math.sin(t * 1.85) * 0.038 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.1) * 0.22 * motionScale;
-        holder.rotation.z = Math.sin(t * 1.5) * 0.035 * motionScale;
+        holder.position.y = Math.sin(t * 1.7) * 0.022 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.0) * 0.11 * motionScale;
+        holder.rotation.z = Math.sin(t * 1.4) * 0.02 * motionScale;
       } else if (style === "wing") {
-        holder.position.y = Math.sin(t * 2.3) * 0.035 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.3) * 0.24 * motionScale;
-        holder.rotation.x = Math.sin(t * 2.3) * 0.04 * motionScale;
+        holder.position.y = Math.sin(t * 2.1) * 0.02 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.2) * 0.12 * motionScale;
+        holder.rotation.x = Math.sin(t * 2.1) * 0.02 * motionScale;
       } else if (style === "mischief") {
-        holder.position.y = Math.abs(Math.sin(t * 2.7)) * 0.032 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.85) * 0.26 * motionScale;
-        holder.rotation.z = Math.sin(t * 2.7) * 0.045 * motionScale;
+        holder.position.y = Math.abs(Math.sin(t * 2.4)) * 0.02 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.6) * 0.13 * motionScale;
+        holder.rotation.z = Math.sin(t * 2.4) * 0.025 * motionScale;
       } else if (style === "stride") {
-        holder.position.y = Math.abs(Math.sin(t * 4.4)) * 0.024 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.25) * 0.18 * motionScale;
-        holder.rotation.z = Math.sin(t * 4.4) * 0.032 * motionScale;
+        holder.position.y = Math.abs(Math.sin(t * 3.8)) * 0.016 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.15) * 0.1 * motionScale;
+        holder.rotation.z = Math.sin(t * 3.8) * 0.018 * motionScale;
       } else if (style === "dance") {
-        holder.position.y = Math.abs(Math.sin(t * 3.5)) * 0.034 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.7) * 0.24 * motionScale;
-        holder.rotation.z = Math.sin(t * 3.5) * 0.048 * motionScale;
+        holder.position.y = Math.abs(Math.sin(t * 3.1)) * 0.02 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.5) * 0.12 * motionScale;
+        holder.rotation.z = Math.sin(t * 3.1) * 0.025 * motionScale;
       } else if (style === "sway") {
-        holder.position.y = Math.sin(t * 1.4) * 0.015 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.05) * 0.18 * motionScale;
-        holder.rotation.z = Math.sin(t * 1.4) * 0.025 * motionScale;
+        holder.position.y = Math.sin(t * 1.3) * 0.01 * motionScale;
+        holder.rotation.y = Math.sin(t * 0.95) * 0.09 * motionScale;
+        holder.rotation.z = Math.sin(t * 1.3) * 0.015 * motionScale;
       } else {
-        holder.position.y = Math.sin(t * 1.7) * 0.024 * motionScale;
-        holder.rotation.y = Math.sin(t * 1.15) * 0.21 * motionScale;
+        holder.position.y = Math.sin(t * 1.5) * 0.014 * motionScale;
+        holder.rotation.y = Math.sin(t * 1.0) * 0.1 * motionScale;
       }
 
       aura.ring.rotation.z = t * 0.85 * motionScale;
@@ -444,6 +463,7 @@
       root,
       animate,
       ensureTexture,
+      getMeshWidth: () => meshW,
       dispose: () => {
         destroyed = true;
         geomFront.dispose();
@@ -510,7 +530,9 @@
         if (!oldData || oldData.character !== this.data.character) {
           this.mountCharacter();
           if (this.instance && isEntityActivelyShown(this.el)) {
-            this.instance.ensureTexture();
+            this.instance.ensureTexture(() => {
+              this.el.emit("mural-character-resized", null, false);
+            });
           }
         }
         if (this.instance && this.instance.root) {
@@ -535,7 +557,9 @@
         if (!isEntityActivelyShown(this.el)) return;
         const dt = Math.min((delta || 16) / 1000, 0.05);
         this.elapsed += dt;
-        this.instance.animate(this.elapsed, dt);
+        this.instance.animate(this.elapsed, dt, () => {
+          this.el.emit("mural-character-resized", null, false);
+        });
       },
       remove: function () {
         if (this.instance) {

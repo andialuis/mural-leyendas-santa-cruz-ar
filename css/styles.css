@@ -582,6 +582,7 @@ canvas.a-canvas {
 
 .live-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
 }
@@ -602,6 +603,12 @@ canvas.a-canvas {
 .chip-primary {
   background: var(--accent);
   color: #022c22;
+}
+
+.chip-pose {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
 }
 
 .chip-secondary {
@@ -1421,18 +1428,21 @@ canvas.a-canvas {
 
 .pose-zone-frame {
   position: absolute;
-  top: 22%;
-  bottom: 30%;
-  width: min(38vw, 195px);
-  border: 2px dashed rgba(52, 211, 153, 0.72);
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), rgba(6, 78, 59, 0.04));
+  top: 19%;
+  bottom: 20%;
+  width: min(40vw, 200px);
+  border: 2px dashed rgba(52, 211, 153, 0.74);
+  border-bottom: 3.5px solid #34d399;
+  border-radius: 22px 22px 12px 12px;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.06), rgba(6, 78, 59, 0.12));
+  box-shadow: 0 8px 18px -8px rgba(52, 211, 153, 0.65);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: rgba(167, 243, 208, 0.9);
+  justify-content: flex-end;
+  padding-bottom: 12px;
+  gap: 8px;
+  color: rgba(167, 243, 208, 0.92);
   transition: left 0.25s ease, right 0.25s ease;
 }
 
@@ -1552,9 +1562,9 @@ canvas.a-canvas {
   }
 
   .pose-zone-frame {
-    top: 23%;
-    bottom: 33%;
-    width: min(39vw, 156px);
+    top: 20%;
+    bottom: 23%;
+    width: min(41vw, 162px);
   }
 
   .pose-zone-frame svg {

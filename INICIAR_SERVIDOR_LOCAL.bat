@@ -1,5 +1,5 @@
 @echo off
-title Mural AR - Servidor Local Seguro v2.21 (Colegio Britanico)
+title Mural AR - Servidor Local Seguro v2.22 (Colegio Britanico)
 cd /d "%~dp0"
 echo ============================================================
 echo   Iniciando Mural AR en http://127.0.0.1:8080

@@ -1,6 +1,6 @@
 /**
  * Transformador Fotográfico IA (Gemini Nano Banana 2.1 + Marco Artesanal en JPG HD)
- * v2.21: Exportación directa en JPG HD (0.95), presupuesto de red 55 s frente a Worker 42 s, cancelación AbortSignal y liberación Canvas en iOS.
+ * v2.22: Exportación directa en JPG HD (0.95), presupuesto de red 55 s frente a Worker 42 s, cancelación AbortSignal y liberación Canvas en iOS.
  * Se comunica únicamente con el proxy seguro en Cloudflare Workers (sin claves en el cliente).
  */
 (function () {
@@ -32,7 +32,7 @@
     canvas.height = 0;
   }
 
-  function encodeImagePayload(sourceCanvas, maxDim = 1024) {
+  function encodeImagePayload(sourceCanvas, maxDim = 1600) {
     const srcW = sourceCanvas.width || 720;
     const srcH = sourceCanvas.height || 720;
     const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
@@ -47,8 +47,10 @@
       if (!ctx) {
         throw new Error("No se pudo inicializar el lienzo 2D para codificar la foto.");
       }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(sourceCanvas, 0, 0, dstW, dstH);
-      const dataUrl = tmp.toDataURL("image/jpeg", 0.9);
+      const dataUrl = tmp.toDataURL("image/jpeg", 0.94);
       const base64 = dataUrl.split(",")[1] || "";
       return { base64, mimeType: "image/jpeg", width: dstW, height: dstH };
     } finally {
@@ -84,7 +86,7 @@
       throw abortErr;
     }
 
-    const payload = encodeImagePayload(sourceCanvas, 1024);
+    const payload = encodeImagePayload(sourceCanvas, 1600);
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -106,6 +108,8 @@
           style: styleId,
           mimeType: payload.mimeType,
           imageBase64: payload.base64,
+          width: payload.width,
+          height: payload.height,
           title,
         }),
       });

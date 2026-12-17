@@ -1,5 +1,5 @@
 /**
- * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.21)
+ * Mural AR — Componentes y Shaders A-Frame / Three.js (v2.22)
  * - Utilidades compartidas (safeRoundRect, isHierarchyVisible, VideoTexture cache, prefersReducedMotion)
  * - Shader GLSL: stacked-alpha (holograma + teletransporte 2D con reloj autónomo desacoplado)
  * - Componentes 3D: mural-aura (textura compartida), holo-projector y ar-plaque (carga diferida en VRAM)
@@ -19,7 +19,6 @@
   function isEntityActivelyShown(el) {
     if (!el || !el.object3D || !isHierarchyVisible(el.object3D)) return false;
     if (typeof el.closest === "function") {
-      if (el.closest('[visible="false"]')) return false;
       const targetHost = el.closest(".mural-target");
       if (targetHost && targetHost.dataset.tracked !== "true") return false;
     }
@@ -77,12 +76,64 @@
     });
   }
 
+  function enableContinuousAutofocus(streamOrTrack) {
+    if (!streamOrTrack) return;
+    const track =
+      typeof streamOrTrack.getVideoTracks === "function"
+        ? streamOrTrack.getVideoTracks()[0]
+        : streamOrTrack;
+    if (!track || typeof track.getCapabilities !== "function" || typeof track.applyConstraints !== "function") {
+      return;
+    }
+    try {
+      const caps = track.getCapabilities();
+      if (caps && Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+        track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  // Mejora de nitidez para MindAR: solicita HD 720p (1280x720) + autoenfoque continuo en lugar de VGA 640x480 por defecto.
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === "function" &&
+    !navigator.mediaDevices.__muralHdPatched
+  ) {
+    const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async function (constraints) {
+      if (
+        constraints &&
+        constraints.video &&
+        typeof constraints.video === "object" &&
+        !constraints.video.width &&
+        !constraints.video.height
+      ) {
+        const hdConstraints = Object.assign({}, constraints, {
+          video: Object.assign({ width: { ideal: 1280 }, height: { ideal: 720 } }, constraints.video),
+        });
+        try {
+          const hdStream = await origGetUserMedia(hdConstraints);
+          enableContinuousAutofocus(hdStream);
+          return hdStream;
+        } catch (_) {
+          // Respaldo transparente a las restricciones originales si el dispositivo es antiguo
+        }
+      }
+      const fallbackStream = await origGetUserMedia(constraints);
+      enableContinuousAutofocus(fallbackStream);
+      return fallbackStream;
+    };
+    navigator.mediaDevices.__muralHdPatched = true;
+  }
+
   window.MURAL_AR_UTILS = {
     isHierarchyVisible,
     isEntityActivelyShown,
     safeRoundRect,
     triggerHoloTeleport,
     prefersReducedMotion,
+    enableContinuousAutofocus,
   };
 
   if (typeof AFRAME === "undefined") return;

@@ -1,5 +1,5 @@
 /**
- * Verificación automatizada de integridad, seguridad, accesibilidad, PWA y rendimiento (v2.21).
+ * Verificación automatizada de integridad, seguridad, accesibilidad, PWA y rendimiento (v2.22).
  * Cero dependencias externas. Se ejecuta en local (`npm test`) y en GitHub Actions (.github/workflows/ci.yml).
  */
 import assert from "node:assert/strict";

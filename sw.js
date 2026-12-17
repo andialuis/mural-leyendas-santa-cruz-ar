@@ -1,5 +1,5 @@
 /**
- * Service Worker PWA — Mural AR Leyendas de Santa Cruz (Colegio Británico) v2.21
+ * Service Worker PWA — Mural AR Leyendas de Santa Cruz (Colegio Británico) v2.22
  * - Precarga resiliente del núcleo HTML/CSS/JS/iconos para apertura instantánea y Museo Digital offline.
  * - Estrategia Network-First en navegación HTML (recibe despliegues nuevos al instante) con respaldo seguro.
  * - Estrategia Cache-First en activos estáticos versionados/inmutables (targets.mind, vendors, recortes WebP/PNG y galería),
@@ -9,32 +9,32 @@
  */
 "use strict";
 
-const CACHE_NAME = "mural-ar-scz-v2.21";
+const CACHE_NAME = "mural-ar-scz-v2.22";
 
 const CRITICAL_SHELL = [
   "./",
   "./index.html",
-  "./css/styles.css?v=2.21",
-  "./js/leyendas-data.js?v=2.21",
-  "./js/app.js?v=2.21",
+  "./css/styles.css?v=2.22",
+  "./js/leyendas-data.js?v=2.22",
+  "./js/app.js?v=2.22",
 ];
 
 const CORE_ASSETS = [
   ...CRITICAL_SHELL,
   "./privacidad.html",
   "./404.html",
-  "./manifest.webmanifest?v=2.21",
+  "./manifest.webmanifest?v=2.22",
   "./js/vendor/aframe.min.js?v=1.5.0",
   "./js/vendor/mindar-image-aframe.prod.js?v=1.2.5",
-  "./js/ar-components.js?v=2.21",
-  "./js/ar-characters-3d.js?v=2.21",
-  "./js/frame-renderer.js?v=2.21",
-  "./js/photo-animator.js?v=2.21",
-  "./assets/escudo-cb.png?v=2.21",
-  "./assets/icon-192.png?v=2.21",
-  "./assets/icon-512.png?v=2.21",
-  "./assets/icon-maskable-192.png?v=2.21",
-  "./assets/icon-maskable-512.png?v=2.21",
+  "./js/ar-components.js?v=2.22",
+  "./js/ar-characters-3d.js?v=2.22",
+  "./js/frame-renderer.js?v=2.22",
+  "./js/photo-animator.js?v=2.22",
+  "./assets/escudo-cb.png?v=2.22",
+  "./assets/icon-192.png?v=2.22",
+  "./assets/icon-512.png?v=2.22",
+  "./assets/icon-maskable-192.png?v=2.22",
+  "./assets/icon-maskable-512.png?v=2.22",
 ];
 
 function offlineFallbackResponse(isHtml = false) {

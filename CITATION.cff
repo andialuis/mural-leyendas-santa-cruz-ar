@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Si utilizas el motor WebAR de Mural Leyendas de Santa Cruz en tu institución educativa, museo o investigación, cítalo con los metadatos siguientes."
+type: software
+title: "Mural Leyendas de Santa Cruz AR (Motor WebAR Escolar)"
+authors:
+  - family-names: "Andia Valverde"
+    given-names: "Luis Alfredo"
+    orcid: "https://orcid.org/0009-0000-7426-666X"
+version: "2.22.0"
+date-released: "2026-12-17"
+url: "https://github.com/andialuis/mural-leyendas-santa-cruz-ar"
+repository-code: "https://github.com/andialuis/mural-leyendas-santa-cruz-ar"
+license: MIT
+keywords:
+  - "webar"
+  - "aframe"
+  - "mindar"
+  - "realidad-aumentada"
+  - "educacion"
+  - "pwa"

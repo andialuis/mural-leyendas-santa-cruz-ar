@@ -94,6 +94,12 @@ python generar_qr.py https://andialuis.github.io/mural-leyendas-santa-cruz-ar/
 
 ---
 
+## Reutilización y adaptación para otras instituciones
+
+¿Quieres usar este motor WebAR para otro mural escolar, museo o exposición patrimonial? Consulta la guía paso a paso en [`ADAPTACION.md`](ADAPTACION.md) *(solo el código tiene licencia MIT; reemplaza los activos multimedia por material propio autorizado)*.
+
+---
+
 ## Licencia y Protección de Menores (Ley N.º 548)
 
 El **código fuente de software** de esta aplicación se distribuye bajo licencia **MIT** ([`LICENSE`](LICENSE)). Los **videos y voces de estudiantes**, el **Escudo Oficial del Colegio Británico** y las **fotografías/recortes de las obras artísticas** están **excluidos de la licencia MIT** y mantienen todos sus derechos reservados para uso educativo institucional conforme a la **Ley N.º 548 (Código Niña, Niño y Adolescente de Bolivia)**.

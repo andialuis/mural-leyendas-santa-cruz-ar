@@ -6,7 +6,9 @@
 (function () {
   "use strict";
 
-  const WORKER_URL = "https://mural-gemini-animator.colegio-britanico-ar.workers.dev/animate";
+  const WORKER_URL = (typeof window !== "undefined" && typeof window.MURAL_WORKER_URL === "string" && window.MURAL_WORKER_URL.trim())
+    ? window.MURAL_WORKER_URL.trim()
+    : "https://mural-gemini-animator.colegio-britanico-ar.workers.dev/animate";
 
   const STYLES = Object.freeze({
     mural: {
